@@ -4,14 +4,14 @@ Last updated: 2026-12-23
 
 ## Now
 
-**Phase 0, step 1: Aman writes `host/health.sh`.** Memory and disk work, tested with real and low limits. Still to fix: an empty reading counts as healthy. Next: containers.
+**Phase 0, step 1: Aman writes `host/health.sh`.** All four checks work and the exit codes are right, tested on the VPS with healthy and failing cases. Last fix: a failed API check prints the expected code, not the one it got.
 
 It only reads, so it is safe to run on the VPS. It should:
 
 - [x] Show memory and disk usage
-- [ ] List each running container and its status
-- [ ] Print the HTTP status code of `firstreport-api`, `hireflow-api` and `excali-api` on `amanydv.in`
-- [ ] Exit with `0` if all is fine, or `1` if a container is unhealthy or an API doesn't respond
+- [x] List each expected container and its status
+- [x] Print the HTTP status code of `firstreport-api`, `hireflow-api` and `excali-api` on `amanydv.in`
+- [x] Exit with `0` if all is fine, or `1` if a container is unhealthy or an API doesn't respond
 
 Look up: `free -h`, `df -h`, `docker ps --format`, `curl -s -o /dev/null -w`, bash functions, `for` loops, `$?`.
 
