@@ -1,0 +1,12 @@
+echo "===================="
+echo "SYSTEM INFORMATION"
+echo "===================="
+
+echo "username: $(whoami)"
+echo "hostname: $(hostname)"
+echo "Operating system: $(uname -s)"
+echo "architecture: $(uname -m)"
+echo "current shell: $SHELL"
+echo "current path: $(pwd)"
+echo "date: $(date)"
+echo "uptime: $(uptime)"
