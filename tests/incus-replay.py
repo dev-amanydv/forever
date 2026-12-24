@@ -40,7 +40,7 @@ if cmd=="timeout": os.execvp(a[1],a[1:])
 if cmd=="sleep": finish()
 if cmd!="incus": finish("unknown mock",99)
 if a[:2]==["remote","get-default"]: finish("local")
-if a[:2]==["project","get-current"]: finish("default")
+if os.environ.get("INCUS_PROJECT")!="default": finish("Project not pinned",99)
 if a[:2]==["image","info"]: finish("",int(fail=="offline"))
 if a[0]=="list": inventory("instance")
 if a[1]=="list":

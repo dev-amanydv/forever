@@ -4,29 +4,55 @@ Last updated: 2026-12-24
 
 ## Now
 
-**Phase 1, step 2 — test the refactored `host/incus.sh` in Lima.** Offline replay tests cover fresh setup, retries and conflicts. The live VM control socket was inaccessible from the editing sandbox. No VPS changes were made.
+**Phase 1, step 2: finish testing `host/incus.sh` in the practice VM.** The checkpoint passed on 2026-12-24: Docker runs inside the unprivileged container, on Incus 7.0.2 and kernel 7.0. Nothing from this step has run on the VPS.
 
-From the repository root, run `python3 tests/incus-replay.py` for the offline simulation. On a fresh practice setup with disk.sh complete and Incus installed, run the following twice. The second run should leave existing settings unchanged.
+Offline tests, from the repo root:
+
+```bash
+python3 tests/incus-replay.py
+```
+
+Set up the container. Running it again should change nothing:
 
 ```bash
 limactl shell --workdir / practice sudo bash -s -- practice < host/incus.sh
 ```
 
-The new script refuses unmarked resources from earlier versions. Inspect those separately before migrating. Do not delete existing data to retry. With Docker installed inside the practice container, test the IP, DNS, visible cgroup limits and Docker using the following command.
+Check the address, DNS, limits and Docker, once `docker.io` is installed inside the container:
 
 ```bash
 limactl shell --workdir / practice sudo bash -s < tests/incus-practice.sh
 ```
 
-Before production, test snapshot restoration on a disposable instance, confirm the scheduler timezone, and verify Incus boot ordering with the data disk present and absent. The script checks the UUID at provisioning time. It does not enforce mount ordering during daemon startup. Keep the VPS health checks separate. Production mode requires the expected hostname as a second argument.
+The script refuses resources it did not label. Inspect those first, and do not delete existing data to retry. Production mode needs the expected hostname as a second argument.
 
-- [ ] Network `10.77.0.0/24`, IPv4 only, fixed address for the container
-- [ ] Unprivileged Ubuntu 24.04 container, stored on `/mnt/forever`
-- [ ] Limits: 6 GB RAM, no use of the VPS's swap, lower CPU priority, a process limit
-- [ ] Nesting for Docker, start on boot, nightly snapshots kept 7 days
-- [ ] Checkpoint: Docker runs inside it
+Passed in the practice VM:
 
-The practice VM has 3 GB RAM, so use a smaller memory limit there.
+- [x] Network `10.77.0.0/24`, IPv4 only, fixed address for the container
+- [x] Unprivileged Ubuntu 24.04 container, stored on `/mnt/forever`
+- [x] Limits: memory (1 GB in practice, 6 GB on the VPS), no swap, lower CPU priority, a process limit
+- [x] Nesting for Docker
+- [x] Start on boot
+- [x] Checkpoint: Docker runs inside it
+- [x] A second run of `host/incus.sh` on Incus 7.0 changes nothing
+- [x] Restoring the `before-docker` snapshot
+
+Still to test before the VPS:
+
+- [ ] A nightly snapshot appears by itself. The schedule is set but has not been seen working
+- [ ] Boot with the data disk missing. The script checks the disk when it runs, but not when Incus starts at boot
+- [ ] The container works behind the VPS's firewall, with Docker also running on the host. See below
+
+**Do not run `host/incus.sh` on the VPS until the firewall rules are ready.** A read-only check on 2026-12-24 showed that its firewall would block the container in two places:
+
+- `INPUT` ends with a rule that rejects everything not listed. The container could not ask the VPS for an address (UDP port 67) or for DNS (port 53).
+- `FORWARD` drops by default and also ends with a reject rule. The container could not reach the internet.
+
+Both were reproduced in the practice VM on 2026-12-24 by adding the VPS's reject rules: no address, no DNS, no internet. Those rules were temporary and a restart clears them.
+
+With Docker on the host, a restart also changes `FORWARD` in the practice VM from `ACCEPT` to `DROP`, which cuts off the container's internet without any reject rule. So `host/firewall.sh` must allow the container's traffic explicitly. Incus has its own allow rules in nftables, but they cannot override a drop or reject in another table.
+
+Write and test `host/firewall.sh` in the practice VM. Run it on the VPS before or together with `host/incus.sh`.
 
 ## Next
 

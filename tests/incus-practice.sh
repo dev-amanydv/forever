@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run inside the Lima VM after provisioning. No changes to host Docker.
 set -euo pipefail
+export INCUS_PROJECT=default
 case "$(hostname -s)" in practice|lima-practice) ;; *) echo "Expected practice VM" >&2; exit 1;; esac
-[[ $EUID == 0 && $(incus remote get-default) == local && $(incus project get-current) == default ]]
+[[ $EUID == 0 && $(incus remote get-default) == local ]]
 [[ $(incus config get forever user.forever) == forever-practice-* ]]
 [[ $(incus config get forever security.privileged) == false ]]
 [[ $(incus config get forever boot.autostart) == true ]]
@@ -18,5 +19,5 @@ incus exec forever -- sh -ec '
     done
     command -v docker || { echo "Install Docker inside the practice container first." >&2; exit 1; }
     docker -H unix:///var/run/docker.sock run --rm hello-world
-'
+' </dev/null
 echo "Practice checks passed. Snapshot restore and missing-disk boot need separate rehearsals."
