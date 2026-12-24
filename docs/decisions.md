@@ -17,3 +17,7 @@ Newest at the bottom. Add the date, the choice and the reason.
 **Cloudflare Tunnel and Access for the browser.** No open web ports, no change to the existing nginx, and an emailed login code instead of a password.
 
 **Aman builds, Claude reviews.** The project is also for learning.
+
+## 2026-12-23
+
+**Lima for the practice VM.** It can attach a second disk for practising `disk.sh`, and the VM is described in a text file, so it is quick to delete and rebuild. UTM would also work but needs more manual steps. No built-in way to add a second disk was found in Multipass, and OrbStack machines share one kernel. Lima formats and mounts extra disks by default, so `format` and `mount` must be set to `false`.

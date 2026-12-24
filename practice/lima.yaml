@@ -1,0 +1,16 @@
+base:
+- template:_images/ubuntu-24.04
+cpus: 2
+memory: "3GiB"
+disk: "20GiB"
+mounts: []
+containerd:
+  system: false
+  user: false
+additionalDisks: 
+  - name: "practice-data"
+    format: false
+    mount: false
+
+
+

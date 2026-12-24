@@ -56,12 +56,11 @@ check_containers() {
 }
 
 check_api() {
-    echo "== APIS =="
     local url=$1
     local expected_status=$2
     status=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' "$url")
     if [[ -z $status || $status != $expected_status ]]; then
-        echo "NEEDS ATTENTION: $url: $expected_status"
+        echo "NEEDS ATTENTION: $url: $status"
         failed=1
     else
         echo "$url : $status"
@@ -71,6 +70,7 @@ check_api() {
 check_memory
 check_disc
 check_containers
+echo "== APIS =="
 check_api https://hireflow-api.amanydv.in/api/v1/health 200
 check_api https://excali-api.amanydv.in/health 200
 check_api https://firstreport-api.amanydv.in/ 404

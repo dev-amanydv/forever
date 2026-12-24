@@ -4,42 +4,42 @@ Last updated: 2026-12-23
 
 ## Now
 
-**Phase 0, step 1: Aman writes `host/health.sh`.** All four checks work and the exit codes are right, tested on the VPS with healthy and failing cases. Last fix: a failed API check prints the expected code, not the one it got.
+**Phase 1, step 1: `host/disk.sh`.** Part 1 is written (by Claude, at Aman's request) and tested in the practice VM. Part 2 is next. It has not run on the VPS.
 
-It only reads, so it is safe to run on the VPS. It should:
+- [x] Part 1, safety checks only, changes nothing: takes the disk as an argument, and stops unless it is a whole disk, exactly 100 GB, unmounted and blank
+- [ ] Part 2, the changes: 4 GB swap, the rest btrfs, mounted with `nofail`
+- [ ] Claude reviews it before it runs on the VPS
 
-- [x] Show memory and disk usage
-- [x] List each expected container and its status
-- [x] Print the HTTP status code of `firstreport-api`, `hireflow-api` and `excali-api` on `amanydv.in`
-- [x] Exit with `0` if all is fine, or `1` if a container is unhealthy or an API doesn't respond
-
-Look up: `free -h`, `df -h`, `docker ps --format`, `curl -s -o /dev/null -w`, bash functions, `for` loops, `$?`.
-
-Think about: if an API returns `404` at `/`, is it down?
-
-What the APIs return today (checked 2026-12-22, same from the Mac and the VPS):
-
-| API | URL path | Healthy answer |
-|---|---|---|
-| `hireflow-api.amanydv.in` | `/api/v1/health` | `200` |
-| `excali-api.amanydv.in` | `/health` | `200` |
-| `firstreport-api.amanydv.in` | `/` (no health route found at the common paths) | `404`, as JSON from the app |
-
-Containers: some have no Docker health check, so their status is only `Up ...`. The two `migrate` containers and `modest_rhodes` are stopped with exit code 0, which is normal.
-
-Run it from the repo root. `forever-vps` is an SSH alias in `~/.ssh/config` on the Mac, so the IP address stays out of this repo:
+Run it in the practice VM from the repo root:
 
 ```bash
-ssh forever-vps 'bash -s' < host/health.sh
+limactl shell --workdir / practice sudo bash -s -- /dev/disk/by-path/virtio-pci-0000:00:07.0 < host/disk.sh
 ```
+
+Differences between the two machines (checked 2026-12-23):
+
+| | Practice VM | VPS |
+|---|---|---|
+| Blank disk today | `vdb` | `sdb` |
+| Size in bytes | 107374182400 | 107374182400 |
+| `/dev/disk/by-id/` | Does not exist | Exists, use this one |
+| `mkfs.btrfs` | Installed | **Not installed** (package `btrfs-progs`) |
+| `sgdisk` | Installed | **Not installed**, so use `sfdisk` or `parted` |
 
 ## Next
 
-- Phase 0, step 2: create a small Ubuntu 24.04 practice VM on the Mac. The Mac has only about 14 GB free and 8 GB RAM.
-- Then Phase 1: `host/disk.sh`
+- Phase 1, step 2: `host/incus.sh`
 
 ## Done
 
+- Practice VM: Lima, Ubuntu 24.04 ARM, 2 cores, 3 GB RAM, with a blank 100 GB disk. Config in `practice/lima.yaml`. Go inside with `limactl shell practice`, stop it with `limactl stop practice`.
+- `host/health.sh`: checks memory, disk, the expected containers and the three APIs. Exits `0` if all is fine, `1` if not. Tested on the VPS with healthy and failing cases. Update the `expected` list when a container is added or renamed. Run it from the repo root:
+
+  ```bash
+  ssh forever-vps 'bash -s' < host/health.sh
+  ```
+
+  firstreport has no health route at the common paths, so the script expects `404` from `/`. That shows nginx and the app both answer, but not that its database works.
 - `forever-vps` SSH alias added on the Mac and tested.
 - Read-only check of the VPS: Ubuntu 24.04, ARM, 2 cores, 12 GB RAM, no swap.
 - 100 GB volume created and attached to the VPS. It has no partitions or filesystem, and its first 256 MB is blank. **Not formatted yet.**
