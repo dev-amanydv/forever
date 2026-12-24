@@ -1,14 +1,20 @@
 # Progress
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Now
 
-**Phase 1, step 1: `host/disk.sh`.** Part 1 is written (by Claude, at Aman's request) and tested in the practice VM. Part 2 is next. It has not run on the VPS.
+**Phase 1, step 1: `host/disk.sh`.** Part 1 is written (by Claude, at Aman's request) and tested in the practice VM. Aman is writing part 2. It has not run on the VPS.
 
 - [x] Part 1, safety checks only, changes nothing: takes the disk as an argument, and stops unless it is a whole disk, exactly 100 GB, unmounted and blank
-- [ ] Part 2, the changes: 4 GB swap, the rest btrfs, mounted with `nofail`
-- [ ] Claude reviews it before it runs on the VPS
+- [ ] Part 2, the changes, written by Aman:
+  - [x] Split the disk: 4 GB and 96 GB
+  - [x] Format: swap `forever-swap` and btrfs `forever-data`. Works in the practice VM
+  - [x] Mount at every boot through `/etc/fstab`, at `/mnt/forever` (this step written by Claude, at Aman's request). If a step after the backup fails, the script puts the old `fstab` back. Tested in the practice VM with success and failure cases, and a restart
+- [x] Practice VM: start it with the disk missing. It starts, but with `nofail` alone, SSH and other services waited 90 seconds for the missing swap. Docker on the VPS also starts after swap. The swap line now has `x-systemd.device-timeout=10s`, and SSH was ready 12 seconds after boot
+- [x] `btrfs-progs` installed on the VPS on 2026-12-24, approved by Aman. `health.sh` was identical before and after, and no container restarted
+- [ ] Run it on the VPS with the disk's `/dev/disk/by-id/scsi-...` path, with `host/health.sh` before and after
+- [x] Claude reviewed it for the VPS. The real disk is 100 GB, unmounted, and `wipefs` finds nothing on it
 
 Run it in the practice VM from the repo root:
 
@@ -23,7 +29,7 @@ Differences between the two machines (checked 2026-12-23):
 | Blank disk today | `vdb` | `sdb` |
 | Size in bytes | 107374182400 | 107374182400 |
 | `/dev/disk/by-id/` | Does not exist | Exists, use this one |
-| `mkfs.btrfs` | Installed | **Not installed** (package `btrfs-progs`) |
+| `mkfs.btrfs` | Installed | Installed |
 | `sgdisk` | Installed | **Not installed**, so use `sfdisk` or `parted` |
 
 ## Next
