@@ -68,6 +68,26 @@ verify_config() {
     fi
 }
 
+wait_for_network() {
+    local attempt addresses
+
+    for attempt in {1..30}; do
+        if addresses=$(incus exec "$container" -- ip -4 -o addr show dev eth0) &&
+            awk '$3 == "inet" {print $4}' <<< "$addresses" |
+                cut -d/ -f1 | grep -Fxq -- "$container_ip"; then
+            echo "Verified eth0 address: $container_ip"
+            return 0
+        fi
+
+        echo "Waiting for $container_ip on eth0 ($attempt/30)"
+        if (( attempt < 30 )); then
+            sleep 2
+        fi
+    done
+
+    stop "Could not verify $container_ip on $container after 30 checks. Inspect incus info $container."
+}
+
 if [[ $EUID -ne 0 ]]; then
     stop "Needs root privileges"
 fi
@@ -177,4 +197,13 @@ verify_config limits.memory.swap false
 verify_config limits.cpu.priority "$cpu_priority"
 verify_config limits.processes "$process_limit"
 
-echo "Container created and resource configuration verified."
+set_config security.nesting true
+verify_config security.nesting true
+verify_config security.privileged false
+
+if ! incus start "$container"; then
+    stop "Failed to start $container"
+fi
+
+wait_for_network
+echo "$container started with nesting enabled and its expected IPv4 address."
