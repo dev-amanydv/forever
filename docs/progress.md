@@ -4,40 +4,29 @@ Last updated: 2026-12-24
 
 ## Now
 
-**Phase 1, step 1: `host/disk.sh`.** Part 1 is written (by Claude, at Aman's request) and tested in the practice VM. Aman is writing part 2. It has not run on the VPS.
+**Phase 1, step 2: `host/incus.sh`.** Not started. Learn Incus by hand in the practice VM first, then write the script.
 
-- [x] Part 1, safety checks only, changes nothing: takes the disk as an argument, and stops unless it is a whole disk, exactly 100 GB, unmounted and blank
-- [ ] Part 2, the changes, written by Aman:
-  - [x] Split the disk: 4 GB and 96 GB
-  - [x] Format: swap `forever-swap` and btrfs `forever-data`. Works in the practice VM
-  - [x] Mount at every boot through `/etc/fstab`, at `/mnt/forever` (this step written by Claude, at Aman's request). If a step after the backup fails, the script puts the old `fstab` back. Tested in the practice VM with success and failure cases, and a restart
-- [x] Practice VM: start it with the disk missing. It starts, but with `nofail` alone, SSH and other services waited 90 seconds for the missing swap. Docker on the VPS also starts after swap. The swap line now has `x-systemd.device-timeout=10s`, and SSH was ready 12 seconds after boot
-- [x] `btrfs-progs` installed on the VPS on 2026-12-24, approved by Aman. `health.sh` was identical before and after, and no container restarted
-- [ ] Run it on the VPS with the disk's `/dev/disk/by-id/scsi-...` path, with `host/health.sh` before and after
-- [x] Claude reviewed it for the VPS. The real disk is 100 GB, unmounted, and `wipefs` finds nothing on it
+- [ ] Network `10.77.0.0/24`, IPv4 only, fixed address for the container
+- [ ] Unprivileged Ubuntu 24.04 container, stored on `/mnt/forever`
+- [ ] Limits: 6 GB RAM, no use of the VPS's swap, lower CPU priority, a process limit
+- [ ] Nesting for Docker, start on boot, nightly snapshots kept 7 days
+- [ ] Checkpoint: Docker runs inside it
 
-Run it in the practice VM from the repo root:
-
-```bash
-limactl shell --workdir / practice sudo bash -s -- /dev/disk/by-path/virtio-pci-0000:00:07.0 < host/disk.sh
-```
-
-Differences between the two machines (checked 2026-12-23):
-
-| | Practice VM | VPS |
-|---|---|---|
-| Blank disk today | `vdb` | `sdb` |
-| Size in bytes | 107374182400 | 107374182400 |
-| `/dev/disk/by-id/` | Does not exist | Exists, use this one |
-| `mkfs.btrfs` | Installed | Installed |
-| `sgdisk` | Installed | **Not installed**, so use `sfdisk` or `parted` |
+The practice VM has 3 GB RAM, so use a smaller memory limit there.
 
 ## Next
 
-- Phase 1, step 2: `host/incus.sh`
+- Phase 2: `host/firewall.sh` and `host/undo.sh`
 
 ## Done
 
+- `host/disk.sh`: ran on the VPS on 2026-12-24. The 100 GB disk is now 4 GB swap (`forever-swap`) and 96 GB btrfs (`forever-data`) at `/mnt/forever`, both in `/etc/fstab`. The old file is saved on the VPS as `/etc/fstab.before-forever`. No container restarted, and `health.sh` was clean afterwards. It refuses to run again. Not yet tested on the VPS: mounting after a restart, which the pending reboot will show.
+
+  To test it in the practice VM, from the repo root:
+
+  ```bash
+  limactl shell --workdir / practice sudo bash -s -- /dev/disk/by-path/virtio-pci-0000:00:07.0 < host/disk.sh
+  ```
 - Practice VM: Lima, Ubuntu 24.04 ARM, 2 cores, 3 GB RAM, with a blank 100 GB disk. Config in `practice/lima.yaml`. Go inside with `limactl shell practice`, stop it with `limactl stop practice`.
 - `host/health.sh`: checks memory, disk, the expected containers and the three APIs. Exits `0` if all is fine, `1` if not. Tested on the VPS with healthy and failing cases. Update the `expected` list when a container is added or renamed. Run it from the repo root:
 
@@ -48,7 +37,7 @@ Differences between the two machines (checked 2026-12-23):
   firstreport has no health route at the common paths, so the script expects `404` from `/`. That shows nginx and the app both answer, but not that its database works.
 - `forever-vps` SSH alias added on the Mac and tested.
 - Read-only check of the VPS: Ubuntu 24.04, ARM, 2 cores, 12 GB RAM, no swap.
-- 100 GB volume created and attached to the VPS. It has no partitions or filesystem, and its first 256 MB is blank. **Not formatted yet.**
+- 100 GB volume created and attached to the VPS.
 - firstreport database backed up to `~/forever-backups` on the Mac. The file reads back without errors, but has not been test-restored.
 
 ## Open

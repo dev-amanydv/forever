@@ -21,3 +21,7 @@ Newest at the bottom. Add the date, the choice and the reason.
 ## 2026-12-23
 
 **Lima for the practice VM.** It can attach a second disk for practising `disk.sh`, and the VM is described in a text file, so it is quick to delete and rebuild. UTM would also work but needs more manual steps. No built-in way to add a second disk was found in Multipass, and OrbStack machines share one kernel. Lima formats and mounts extra disks by default, so `format` and `mount` must be set to `false`.
+
+## 2026-12-24
+
+**A 10-second wait limit on the swap line in `fstab`.** `nofail` alone was not enough. In the practice VM, a missing disk held up SSH and other services for 90 seconds, because they start after swap. Docker on the VPS does too. With the limit, SSH was ready 12 seconds after boot.
