@@ -12,6 +12,9 @@ memory_limit="1GiB"
 cpu_priority="3"
 process_limit="2048"
 
+snapshot_schedule="30 20 * * *"
+snapshot_expiry="7d"
+snapshot_pattern="nightly-{{ creation_date|date:'2006-01-02_15-04' }}"
 
 stop() {
     echo "STOP: $1" >&2
@@ -201,9 +204,23 @@ set_config security.nesting true
 verify_config security.nesting true
 verify_config security.privileged false
 
+set_config snapshots.expiry "$snapshot_expiry"
+set_config snapshots.pattern "$snapshot_pattern"
+set_config snapshots.schedule.stopped true
+set_config snapshots.schedule "$snapshot_schedule"
+
+verify_config snapshots.expiry "$snapshot_expiry"
+verify_config snapshots.pattern "$snapshot_pattern"
+verify_config snapshots.schedule.stopped true
+verify_config snapshots.schedule "$snapshot_schedule"
+
+set_config boot.autostart true
+verify_config boot.autostart true
+
 if ! incus start "$container"; then
     stop "Failed to start $container"
 fi
 
 wait_for_network
 echo "$container started with nesting enabled and its expected IPv4 address."
+echo "Autostart enabled. Snapshot schedule: $snapshot_schedule (expiry: $snapshot_expiry)."

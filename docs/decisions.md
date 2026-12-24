@@ -25,3 +25,5 @@ Newest at the bottom. Add the date, the choice and the reason.
 ## 2026-12-24
 
 **A 10-second wait limit on the swap line in `fstab`.** `nofail` alone was not enough. In the practice VM, a missing disk held up SSH and other services for 90 seconds, because they start after swap. Docker on the VPS does too. With the limit, SSH was ready 12 seconds after boot.
+
+**Resume interrupted Incus setup only for verified resources.** Match the data disk against fstab, record the Btrfs subvolume UUID, and identify the bridge and instance with user.forever. Stop on unmarked resources or changed running settings. Python's standard library handles JSON and IPv4 subnet comparisons in the Bash script.

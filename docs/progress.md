@@ -4,7 +4,21 @@ Last updated: 2026-12-24
 
 ## Now
 
-**Phase 1, step 2: `host/incus.sh`.** Not started. Learn Incus by hand in the practice VM first, then write the script.
+**Phase 1, step 2 — test the refactored `host/incus.sh` in Lima.** Offline replay tests cover fresh setup, retries and conflicts. The live VM control socket was inaccessible from the editing sandbox. No VPS changes were made.
+
+From the repository root, run `python3 tests/incus-replay.py` for the offline simulation. On a fresh practice setup with disk.sh complete and Incus installed, run the following twice. The second run should leave existing settings unchanged.
+
+```bash
+limactl shell --workdir / practice sudo bash -s -- practice < host/incus.sh
+```
+
+The new script refuses unmarked resources from earlier versions. Inspect those separately before migrating. Do not delete existing data to retry. With Docker installed inside the practice container, test the IP, DNS, visible cgroup limits and Docker using the following command.
+
+```bash
+limactl shell --workdir / practice sudo bash -s < tests/incus-practice.sh
+```
+
+Before production, test snapshot restoration on a disposable instance, confirm the scheduler timezone, and verify Incus boot ordering with the data disk present and absent. The script checks the UUID at provisioning time. It does not enforce mount ordering during daemon startup. Keep the VPS health checks separate. Production mode requires the expected hostname as a second argument.
 
 - [ ] Network `10.77.0.0/24`, IPv4 only, fixed address for the container
 - [ ] Unprivileged Ubuntu 24.04 container, stored on `/mnt/forever`
