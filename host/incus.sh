@@ -2,23 +2,64 @@
 
 container="forever"
 pool="forever-pool"
+image="images:ubuntu/24.04"
 network="foreverbr0"
 folder="/mnt/forever"
 source="$folder/incus"
 gateway="10.77.0.1/24"
 container_ip="10.77.0.10"
+memory_limit="1GiB"
+cpu_priority="3"
+process_limit="2048"
 
 
 stop() {
     echo "STOP: $1" >&2
     exit 1
 }
+
 verify_network() {
     local key=$1
     local expected=$2
     local actual
 
     if ! actual=$(incus network get "$network" "$key"); then
+        stop "Could not retrieve $key"
+    fi
+
+    if [[ $actual != "$expected" ]]; then
+        stop "Expected $key=$expected, got $actual"
+    fi
+}
+
+verify_device() {
+    local device=$1
+    local key=$2
+    local expected=$3
+    local actual
+
+    if ! actual=$(incus config device get "$container" "$device" "$key"); then
+        stop "Could not read $device.$key on $container"
+    fi
+    if [[ $actual != "$expected" ]]; then
+        stop "Expected $device.$key=$expected, got $actual"
+    fi
+}
+
+set_config() {
+    local key=$1
+    local value=$2
+
+    if ! incus config set "$container" "$key" "$value"; then
+        stop "Failed to set $key=$value"
+    fi
+}
+verify_config() {
+    local key=$1
+    local expected=$2
+    local actual
+
+    if ! actual=$(incus config get "$container" "$key"); then
         stop "Could not retrieve $key"
     fi
 
@@ -54,8 +95,14 @@ if ! command -v ip &>/dev/null; then
     stop "ip is not executable"
 fi
 
-if ! incus list >/dev/null 2>&1; then
-    stop "Incus daemon is not listening"
+if ! instances=$(incus list --format csv -c n); then
+    stop "Could not list Incus instances"
+fi
+if grep -Fxq -- "$container" <<< "$instances"; then
+    stop "Instance $container already exists"
+fi
+if ! incus image info "$image" >/dev/null; then
+    stop "Could not retrieve image information for $image"
 fi
 
 if incus storage show "$pool" > /dev/null 2>&1; then
@@ -97,9 +144,37 @@ verify_network ipv4.address "$gateway"
 verify_network ipv4.nat true
 verify_network ipv6.address none
 
+if ! incus init "$image" "$container" \
+    --no-profiles \
+    --storage "$pool" \
+    -c security.privileged=false; then
+    stop "Failed creating container"
+fi
 
+if ! incus config device add "$container" eth0 nic \
+    network="$network" \
+    name=eth0 \
+    ipv4.address="$container_ip"; then
+    stop "Failed to attach network interface"
+fi
 
+verify_device root pool "$pool"
+verify_device root path "/"
+verify_device eth0 network "$network"
+verify_device eth0 ipv4.address "$container_ip"
 
+verify_config security.privileged false
 
+set_config limits.memory "$memory_limit"
+set_config limits.memory.enforce hard
+set_config limits.memory.swap false
+set_config limits.cpu.priority "$cpu_priority"
+set_config limits.processes "$process_limit"
 
-echo "All checks passed"
+verify_config limits.memory "$memory_limit"
+verify_config limits.memory.enforce hard
+verify_config limits.memory.swap false
+verify_config limits.cpu.priority "$cpu_priority"
+verify_config limits.processes "$process_limit"
+
+echo "Container created and resource configuration verified."
