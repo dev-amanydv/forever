@@ -4,7 +4,9 @@ Last updated: 2026-12-25
 
 ## Now
 
-**Phase 1, step 2: finish testing `host/incus.sh` in the practice VM.** The checkpoint passed on 2026-12-24: Docker runs inside the unprivileged container, on Incus 7.0.2 and kernel 7.0. Nothing from this step has run on the VPS.
+**Ready for the VPS run. Follow `docs/vps-run.md`.** The whole guide, with every undo, was rehearsed on 2026-12-25 on a throwaway VM set up like the VPS: same hostname, UTC, the same reject rules, Docker from Docker's own packages. After the undo the firewall rules were identical to the start, and the stand-in project never restarted. Not the same as the VPS: the kernel (7.0 there, 6.17 on the VPS) and the metadata service, which only exists at Oracle.
+
+`host/incus.sh`, `host/firewall.sh` and the boot service pass every planned test in the practice VM, on Incus 7.0.2 and kernel 7.0. None of them has run on the VPS.
 
 Offline tests, from the repo root:
 
@@ -42,10 +44,7 @@ Passed in the practice VM:
   - Incus starts, marks the pool `UNAVAILABLE` and leaves the container off. Starting it by hand and running `host/incus.sh` both refuse, and nothing is written to the empty `/mnt/forever`
   - If the disk arrives late, Incus finds it within a minute and starts the container by itself. After a normal restart, everything passes again
   - Not tested: the disk disappearing while the container is running
-
-Still to test before the VPS:
-
-- [ ] A nightly snapshot appears by itself. The schedule is set but has not been seen working
+- [x] A scheduled snapshot appears by itself, tested on 2026-12-25 by moving the schedule a minute ahead. It was named `nightly-2026-12-25_12-48`, expires after 7 days, and the container kept running. Incus reads the schedule in the machine's local time. The 02:00 schedule is back
 
 **On the VPS, `host/firewall.sh` must run before `host/incus.sh`.** A read-only check on 2026-12-24 showed that its firewall would block the container in two places:
 
@@ -70,6 +69,8 @@ limactl shell --workdir / practice sudo bash -s < tests/firewall-practice.sh
 
 `tests/firewall-practice.sh` adds the VPS's reject rules, a stand-in project and an outside computer, then removes them. Also tested: running twice changes nothing, undo restores the earlier rules, the rules survive a Docker restart, and weakened rules make the checks fail.
 
+`tests/isolation.sh` checks the same isolation without adding any rules, so it is the one to use on the VPS. It fails when the rules are removed.
+
 `host/forever-firewall.service` applies the rules at every boot, after Docker and before Incus. To install it in the practice VM:
 
 ```bash
@@ -88,7 +89,8 @@ After changing `firewall.sh`, install it again and run `systemctl reload forever
 
 Tested in the practice VM: the rules return after a restart, and stopping Docker does not stop Incus. If the firewall fails at boot, Incus does not start, so the container stays off. To recover, fix the firewall, then run `systemctl reset-failed` and `systemctl start forever-firewall incus.socket incus`, or restart the machine.
 
-- [ ] Review with Aman before it runs on the VPS
+- [x] Walked through `firewall.sh` rule by rule with Aman on 2026-12-25. Nothing needed changing. Aman has not explained it back yet
+- [ ] Run `docs/vps-run.md` on the VPS
 - [ ] Keep port 2222 closed in Oracle's security list until key-only SSH is tested in Phase 4. The forwarding rule is already in `host/firewall.sh`
 
 ## Done

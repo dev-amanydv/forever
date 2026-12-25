@@ -39,3 +39,5 @@ Newest at the bottom. Add the date, the choice and the reason.
 ## 2026-12-25
 
 **`health.sh` does not watch khata.** khata has run on the VPS since 2026-12-24, in `khata-khata-web-1`, `khata-khata-api-1` and `khata-backup-1`. Aman chose on 2026-12-25 to leave it out. It does not clash with this project's network or port 2222. A clean `health.sh` says nothing about khata.
+
+**`incus-base` on the VPS, not the full `incus` package.** It is the same Incus for containers only. It adds 14 packages instead of about 100, because it leaves out virtual machine support, and the VPS disk is 75% full. The practice VM has the full package. Docker inside the container works with both.
