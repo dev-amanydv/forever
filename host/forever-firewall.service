@@ -1,0 +1,25 @@
+# Applies host/firewall.sh at every boot.
+# Install firewall.sh as /usr/local/sbin/forever-firewall.sh and this file as
+# /etc/systemd/system/forever-firewall.service, then enable it.
+
+[Unit]
+Description=Firewall rules for the forever container
+# Saved rules load first, then Docker makes DOCKER-USER, then ours go in,
+# and only then may Incus start the container.
+After=netfilter-persistent.service docker.service
+# Wants, not Requires: stopping Docker must not stop Incus too. firewall.sh
+# itself fails if Docker's chain is missing.
+Wants=docker.service
+Before=incus.service incus-startup.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/forever-firewall.sh
+# "systemctl reload" applies the rules again without touching Incus.
+ExecReload=/usr/local/sbin/forever-firewall.sh
+
+[Install]
+WantedBy=multi-user.target
+# If the rules fail, Incus does not start, so the container never runs without them.
+RequiredBy=incus.service
