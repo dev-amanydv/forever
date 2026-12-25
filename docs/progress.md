@@ -73,7 +73,8 @@ Still to do:
 - [x] Tested in the practice VM on 2026-12-25: the start commands, the links from Node, from another container and through an SSH tunnel, and that data survives removing the containers. Not tested on the VPS. The passwords in it are only the word `example`, for databases that can't be reached from outside
 - [ ] The todo example's files are gone from the VPS container, but `todo-app-1` and `todo-db-1` still run there, using ports 3000 and 5433. Remove them and the volume `todo_data` before handover
 - [x] The guide also covers SSH from her Windows laptop. She gets a ready-made key and uses the full `ssh -p 2222 -i ~/private-key` command, with `-L` for the containers. Tested in the practice VM on 2026-12-25 from Linux, with a passphrase, the tunnel and `scp`
-- [ ] Follow the guide's SSH steps on a real Windows laptop. The Windows steps are not tested
+- [x] The guide is now in six parts, with a recommendation at the top: the browser editor first, then VS Code with Remote-SSH, then code on the laptop through a tunnel. The browser editor steps were checked on screen in the practice VM on 2026-12-25
+- [ ] Follow the guide's SSH steps and the VS Code steps on a real Windows laptop. Neither is tested there
 - [ ] Make her key, as below
 
 Making her key, on the Mac. Keep it outside this repo.

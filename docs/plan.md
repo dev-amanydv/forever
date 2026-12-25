@@ -141,7 +141,7 @@ Each step: learn the idea, write it, review, test in the practice VM, run on the
 - Cloudflare Zero Trust (Free plan; it may ask for a card), tunnel, and a login rule for your email. The tunnel token goes straight into the container, never in chat or git.
 
 **Phase 5: Handover.** *Docker Compose, full stack*
-- `docs/containers.md`: a guide to running Redis, Postgres and MongoDB from the browser editor. Then `welcome/` with your note.
+- `docs/containers.md`: a guide to the browser editor, databases in Docker, SSH, and VS Code on her own laptop. Then `welcome/` with your note.
 - Rehearse on a slow laptop, then take a `handover` snapshot.
 - At handover: add her email and start in the browser. Send her a ready-made SSH key and her connect command, and remove your temporary key. Tell her VPS admins can technically see her files, and check who still needs the `opc` and `dheeraj` accounts.
 
