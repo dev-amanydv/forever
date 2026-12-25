@@ -151,63 +151,6 @@ db.books.find()
 
 Type `exit` to leave.
 
-### From your code
-
-Make a folder:
-
-```bash
-mkdir -p ~/practice
-```
-
-Open it with **☰ > File > Open Folder**, pick `practice` and click **OK**. Then open a terminal again. If the editor asks whether you trust the folder, choose **Trust Folder & Continue**.
-
-Install the packages for the databases you use:
-
-```bash
-npm install redis pg mongodb
-```
-
-**Redis**, in a file called `redis.mjs`:
-
-```js
-import { createClient } from 'redis'
-
-const client = createClient({ url: 'redis://localhost:6379' })
-await client.connect()
-console.log(await client.get('greeting'))
-await client.close()
-```
-
-**Postgres**, in a file called `postgres.mjs`:
-
-```js
-import pg from 'pg'
-
-const client = new pg.Client('postgresql://student:example@localhost:5432/practice')
-await client.connect()
-const { rows } = await client.query('SELECT * FROM books')
-console.log(rows)
-await client.end()
-```
-
-**MongoDB**, in a file called `mongo.mjs`:
-
-```js
-import { MongoClient } from 'mongodb'
-
-const client = new MongoClient('mongodb://student:example@localhost:27017/practice?authSource=admin')
-await client.connect()
-console.log(await client.db().collection('books').find().toArray())
-await client.close()
-```
-
-Run a file with `node` and its name:
-
-```bash
-node redis.mjs
-```
-
-Each one prints what you saved from the terminal.
 
 ---
 
@@ -219,7 +162,7 @@ Your code is in the IDE on your laptop, and the containers run on the cloud mach
 your code on the laptop  ->  SSH  ->  container on the cloud machine
 ```
 
-**You need** three things from Aman: the file `private-key`, its passphrase, and the server's address. Your username is what `whoami` prints in the web IDE's terminal.
+**You need** three things from me: the file `private-key`, its passphrase, and the server's address. Your username is what `whoami` prints in the web IDE's terminal.
 
 In the commands below, replace `YOUR_USERNAME` and `SERVER_ADDRESS` with your own. The steps are for Windows 10 or 11.
 
@@ -239,12 +182,7 @@ Move `private-key` into the folder that opens. Never share this file or upload i
 ssh -p 2222 -i ~/private-key YOUR_USERNAME@SERVER_ADDRESS
 ```
 
-- The first time, it asks whether to continue. Type `yes`, but only if the fingerprint it shows is the same as the one this prints in the web IDE's terminal:
-
-  ```bash
-  ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-  ```
-
+- The first time, it asks whether to continue. 
 - Then type the passphrase. Nothing appears while you type it.
 
 You are now in a terminal on the cloud machine.
@@ -327,10 +265,10 @@ Run these on the cloud machine. Replace `redis` with `postgres` or `mongo`.
 | What you see | What to do |
 |---|---|
 | `Identity file ... not accessible` | Check that `private-key` is in your user folder, and that its name has no ending such as `.txt` |
-| `Permission denied (publickey)` | Check that the command has `-p 2222`, the right username and `-i ~/private-key`. If it does, ask Aman |
+| `Permission denied (publickey)` | Check that the command has `-p 2222`, the right username and `-i ~/private-key`. If it does, ask me |
 | `UNPROTECTED PRIVATE KEY FILE` | Run the command below this table |
 | `Connection timed out` | Check the address. Some college and office networks block this, so also try a phone hotspot |
-| `REMOTE HOST IDENTIFICATION HAS CHANGED` | Stop and ask Aman |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | Stop and ask me |
 | `Address already in use` | The ports are already connected in another window, or the laptop runs its own database on that port. In that case, change the first number, for example `-L 5433:localhost:5432`, and use `localhost:5433` in the link |
 | `ECONNREFUSED` in your code on the laptop | The window from step 4 is closed, or the container isn't running |
 
@@ -338,7 +276,7 @@ Run these on the cloud machine. Replace `redis` with `postgres` or `mongo`.
 icacls $HOME\private-key /inheritance:r /grant:r "${env:USERNAME}:F"
 ```
 
-If you lose the laptop, or someone else may have the key, tell Aman straight away.
+If you lose the laptop, or someone else may have the key, tell me straight away.
 
 ### Passwords
 
