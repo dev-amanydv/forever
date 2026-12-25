@@ -107,7 +107,7 @@ The simplest way. You only need a browser.
 
 **Step 3. Start a container.** Paste a command from [section 1](#1-create-containers). You do this once. After that, the container keeps running, even when you close the browser.
 
-**Step 4. Use it.** From the terminal or from your code, as below.
+**Step 4. Use it.** Try it from the terminal, as below, or put its link in your code.
 
 ### From the terminal
 
@@ -182,7 +182,7 @@ Move `private-key` into the folder that opens. Never share this file or upload i
 ssh -p 2222 -i ~/private-key YOUR_USERNAME@SERVER_ADDRESS
 ```
 
-- The first time, it asks whether to continue. 
+- The first time, it asks whether to continue. Type `yes`.
 - Then type the passphrase. Nothing appears while you type it.
 
 You are now in a terminal on the cloud machine.
@@ -224,8 +224,6 @@ Open your project in the IDE on your laptop. The links are the same as before:
 | Redis | `redis://localhost:6379` |
 | Postgres | `postgresql://student:example@localhost:5432/practice` |
 | MongoDB | `mongodb://student:example@localhost:27017/practice?authSource=admin` |
-
-The [code examples from section 2](#from-your-code) work without changes. Node has to be installed on the laptop.
 
 Database apps on the laptop, such as DBeaver or MongoDB Compass, can use the same links.
 
