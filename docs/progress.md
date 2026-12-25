@@ -4,9 +4,94 @@ Last updated: 2026-12-25
 
 ## Now
 
-**Ready for the VPS run. Follow `docs/vps-run.md`.** The whole guide, with every undo, was rehearsed on 2026-12-25 on a throwaway VM set up like the VPS: same hostname, UTC, the same reject rules, Docker from Docker's own packages. After the undo the firewall rules were identical to the start, and the stand-in project never restarted. Not the same as the VPS: the kernel (7.0 there, 6.17 on the VPS) and the metadata service, which only exists at Oracle.
+**Phases 1 and 2 are finished on the VPS. Phase 3, her machine: `container/bootstrap.sh` ran on the VPS on 2026-12-25, and Aman can log in. Phase 4, access: the browser editor and SSH on port 2222 both work from outside. Next are the last two addresses, then Phase 5, the handover.** Aman asked Claude to write the script. It takes 3 to 6 minutes and needs her username as an argument, so her name is not in the repo.
 
-`host/incus.sh`, `host/firewall.sh` and the boot service pass every planned test in the practice VM, on Incus 7.0.2 and kernel 7.0. None of them has run on the VPS.
+Passed in the practice VM on 2026-12-25:
+
+- [x] Her account: UID 1000, no password, `sudo` and `docker` without one. The image's `ubuntu` account is gone
+- [x] SSH: the right key gets in. An unknown key, root and password login are refused
+- [x] Docker with compose, Node 26, Python, code-server, Caddy and the basic tools
+- [x] A small Node app published through Caddy, Postgres in compose reached with `psql`, and `npm install`
+- [x] Only ports 22 and 80 are open to the network. code-server only listens inside the container
+- [x] Everything comes back after a container restart
+- [x] A second run changes nothing and restarts nothing
+
+Done on the VPS on 2026-12-25:
+
+- [x] `bootstrap.sh` with her real username. `tests/machine.sh` passes, also after a container restart, and `tests/isolation.sh` passes
+- [x] No project restarted, `health.sh` is clean, and port 2222 still times out from the internet
+- [x] Snapshot `clean-install`, which never expires. It holds no SSH keys
+
+SSH on the VPS:
+
+- [x] Aman's temporary public key is in the container, added after the `clean-install` snapshot. Remove it at handover
+- [x] On the VPS, SSH refuses root, an unknown key and password login
+- [x] Aman logged in with the key on 2026-12-25, through the VPS, so port 2222 stays closed:
+
+  ```bash
+  ssh -J forever-vps USERNAME@10.77.0.10
+  ```
+
+**Phase 4, access, is next.** The Cloudflare tunnel and login come first, because they need no open port. The login rule must exist before the tunnel points at code-server. Then port 2222 in Oracle's security list.
+
+Done on 2026-12-25:
+
+- [x] Cloudflare Zero Trust (Free plan), with emailed codes turned on
+- [x] Access application for `dev.amanydv.in`: only Aman's email, only the emailed code, 24-hour sessions
+- [x] `cloudflared` is installed in the VPS container by `bootstrap.sh`. It stays off until it has a token. All checks pass and no project restarted
+- [x] Tested in the practice VM with a made-up token: it reaches Cloudflare, runs without root, and the token shows in neither the process list nor the log
+
+Still to do:
+
+- [x] Aman created the tunnel and put its token in the container. It is connected, and all 41 machine checks pass
+- [ ] Rotate the tunnel's token before handover: the first one was pasted in a chat. In Cloudflare: the tunnel's Overview tab, **Rotate token**, with "Also disconnect existing replicas". Then store the new one, run on the Mac:
+
+  ```bash
+  printf 'Paste the token, then press Enter: '; read -rs line; echo; echo "$line" | grep -oE 'eyJ[A-Za-z0-9+/_=-]+' | head -1 | ssh forever-vps 'sudo incus exec forever -- tee /etc/cloudflared/token | wc -c'; unset line
+  ```
+
+  It prints a number over 150. Then restart the tunnel, which should print `"status":200`:
+
+  ```bash
+  ssh forever-vps 'sudo incus exec forever -- sh -c "systemctl restart cloudflared; curl -sS http://127.0.0.1:20241/ready"'
+  ```
+
+- [x] `dev.amanydv.in` points at `http://localhost:8080`, with the tunnel's own login check ("Protect with Access") on. Without a login, every page tried goes to the login page
+- [x] Aman logged in with the emailed code on 2026-12-25. The editor and its terminal work
+- [ ] In a private window, another email address gets no code
+- [x] TCP 2222 is open in Oracle's security list. From outside, it reaches the container and nothing else. An unknown key, root, the VPS's own user and password login are refused
+- [x] Of 26 common ports tried from outside, only 22, 80, 443 and 2222 are open
+- [x] Aman logged in from the Mac through port 2222
+- [ ] Add `preview.amanydv.in` and `forever.amanydv.in`: the Access rule first, then the tunnel route. `preview` points at port 3000
+- [ ] At handover, add her email to the Access policy
+
+The `clean-install` snapshot is from before the tunnel and the SSH key. After going back to it, run `bootstrap.sh` again, then add the key and the token.
+
+To test it in the practice VM, go back to clean Ubuntu (the `before-docker` snapshot expires on 2026-12-31), then run it:
+
+```bash
+limactl shell --workdir / practice sudo incus snapshot restore forever before-docker
+```
+
+```bash
+limactl shell --workdir / practice sudo incus exec forever -- bash -s -- testuser < container/bootstrap.sh
+```
+
+Then check the result. This works the same on the VPS:
+
+```bash
+limactl shell --workdir / practice sudo incus exec forever -- bash -s -- testuser < tests/machine.sh
+```
+
+`docs/vps-run.md` was run on the VPS on 2026-12-25, every step. The container `forever` runs at `10.77.0.10` on Incus 7.0.2, with a 6 GB limit and nightly snapshots at 20:30 UTC, which is 02:00 IST. `bootstrap.sh` has run in it since.
+
+- Isolation: 34 checks pass, including Oracle's metadata service. One is skipped because `khata-backup-1` has nothing listening on its port
+- Docker ran inside the container on the VPS's 6.17 kernel. The container was then restored to its clean state
+- No project restarted, the existing firewall rules did not change, and `health.sh` was clean
+- Port 2222 times out from the internet, as it should
+- Running `host/incus.sh` a second time changed nothing
+
+The guide and every undo were rehearsed first on a throwaway VM set up like the VPS. After the undo, its firewall rules were identical to the start.
 
 Offline tests, from the repo root:
 
@@ -57,7 +142,7 @@ With Docker on the host, a restart also changes `FORWARD` in the practice VM fro
 
 ## Next
 
-**Phase 2: isolation.** `host/firewall.sh` and `host/undo.sh` are written and pass in the practice VM. They have not run on the VPS. Run them, then the checks:
+**Phase 2: isolation.** `host/firewall.sh` and `host/undo.sh` are written and pass in the practice VM. `firewall.sh` runs on the VPS since 2026-12-25. In the practice VM, run them, then the checks:
 
 ```bash
 limactl shell --workdir / practice sudo bash -s < host/firewall.sh
@@ -90,7 +175,9 @@ After changing `firewall.sh`, install it again and run `systemctl reload forever
 Tested in the practice VM: the rules return after a restart, and stopping Docker does not stop Incus. If the firewall fails at boot, Incus does not start, so the container stays off. To recover, fix the firewall, then run `systemctl reset-failed` and `systemctl start forever-firewall incus.socket incus`, or restart the machine.
 
 - [x] Walked through `firewall.sh` rule by rule with Aman on 2026-12-25. Nothing needed changing. Aman has not explained it back yet
-- [ ] Run `docs/vps-run.md` on the VPS
+- [x] VPS run, all steps of `docs/vps-run.md`
+- [ ] Look for the first nightly snapshot on the VPS, due 2026-12-25 at 20:30 UTC
+- [ ] After the VPS's pending reboot, check that the firewall, Incus and the container come back. This worked on the throwaway VM
 - [ ] Keep port 2222 closed in Oracle's security list until key-only SSH is tested in Phase 4. The forwarding rule is already in `host/firewall.sh`
 
 ## Done
@@ -115,13 +202,21 @@ Tested in the practice VM: the rules return after a restart, and stopping Docker
 - 100 GB volume created and attached to the VPS.
 - firstreport database backed up to `~/forever-backups` on the Mac. The file reads back without errors, but has not been test-restored.
 
+**Code cleanup, 2026-12-25.** All scripts are split into small named functions, with no comments. The reasons behind the unusual parts are at the end of `docs/decisions.md`. Tested again afterwards:
+
+- [x] `disk.sh` formatted a blank 100 GB disk in a throwaway VM, which came back after a restart. It refused every wrong disk
+- [x] The firewall rules and the container's settings are identical before and after
+- [x] All checks pass in the practice VM and on the VPS, and still fail when something is broken on purpose
+
+The VPS still has the older copies of `firewall.sh` and its service file. They do the same, so they only need replacing when the rules change.
+
 ## Open
 
 - [ ] Confirm Mumbai is the Oracle home region, and that no other volumes count towards the 200 GB free limit
 - [ ] hireflow and excali are not backed up
-- [ ] excali's ports 8001 and 9001 listen on all interfaces and may be public. Check Oracle's security list
+- [x] excali's ports 8001 and 9001 listen on all interfaces, but neither can be reached from outside. Checked from the Mac on 2026-12-25
 - [ ] The VPS has a reboot pending. Do it separately from this project's changes
 - [ ] `hireflow-agent` uses about 746 MB of its 768 MB limit
 - [ ] The `shared-redis` password is written in its health check command, so anyone who can run `docker inspect` can read it. Consider changing it, separately from this project
-- [ ] The VPS boot disk went from 64% to 69% full between 2026-12-22 and 2026-12-23, and was 75% full on 2026-12-25, about 12 GB left. `health.sh` fails at 85%. khata added about 1.8 GB of images. Likely cause: each firstreport deploy leaves an old ~1 GB image behind. Docker reports about 10 GB of images as reclaimable. Aman decides which rollback images to keep
+- [ ] The VPS boot disk went from 64% to 69% full between 2026-12-22 and 2026-12-23, and was 75% full on the morning of 2026-12-25. Later that day it was 62%, so old images seem to have been cleaned up. `health.sh` fails at 85%. khata added about 1.8 GB of images. Likely cause: each firstreport deploy leaves an old ~1 GB image behind. Docker reports about 10 GB of images as reclaimable. Aman decides which rollback images to keep
 - [ ] Find out what she is learning now. Assuming React and Node until then

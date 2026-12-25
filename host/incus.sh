@@ -8,30 +8,40 @@ pool=forever-pool
 image=images:ubuntu/24.04
 network=foreverbr0
 folder=/mnt/forever
-source="$folder/incus"
+subvolume="$folder/incus"
 marker="$folder/.forever-subvolume"
 gateway=10.77.0.1/24
 container_ip=10.77.0.10
 snapshot_pattern="nightly-{{ creation_date|date:'2006-01-02_15-04' }}"
 
-log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
-stop() { log "STOP: $*"; exit 1; }
+log() {
+    printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2
+}
 
-configure_environment() {
+stop() {
+    log "STOP: $*"
+    exit 1
+}
+
+choose_environment() {
     environment=${1:-}
     case "$environment" in
         practice) memory_limit=1GiB ;;
         production) memory_limit=6GiB ;;
         *) stop "Usage: incus.sh practice | production EXPECTED_HOSTNAME" ;;
     esac
+
     if [[ $environment == production ]]; then
         [[ -n ${2:-} && $(hostname) == "$2" ]] || stop "Production hostname mismatch"
     else
         case "$(hostname -s)" in
-            practice|lima-practice) ;;
+            practice | lima-practice) ;;
             *) stop "Expected the practice Lima VM" ;;
         esac
     fi
+}
+
+choose_schedule() {
     case "$(date +%z)" in
         +0000) schedule="30 20 * * *" ;;
         +0530) schedule="0 2 * * *" ;;
@@ -62,103 +72,145 @@ validate_mount() {
 }
 
 subvolume_id() {
-    btrfs subvolume show "$source" | awk '$1 == "UUID:" {print $2}'
+    btrfs subvolume show "$subvolume" | awk '$1 == "UUID:" {print $2}'
 }
 
-check_source() {
-    [[ ! -L $source && ! -L $marker ]] || stop "Refusing symlinks in storage paths"
-    if [[ -e $source || -e $marker ]]; then
+check_storage() {
+    [[ ! -L $subvolume && ! -L $marker ]] || stop "Refusing symlinks in storage paths"
+    if [[ -e $subvolume || -e $marker ]]; then
         local id
-        [[ -d $source && -f $marker ]] || stop "Unmarked or incomplete storage. Inspect before reuse."
+        [[ -d $subvolume && -f $marker ]] || stop "Unmarked or incomplete storage. Inspect before reuse."
         id=$(subvolume_id) || stop "Cannot inspect subvolume"
         [[ -n $id && $(cat "$marker") == "$owner $id" ]] || stop "Storage ownership mismatch"
     fi
 }
 
-# Read complete inventories. A failed lookup must never be treated as absence.
-# Python's JSON and ipaddress libraries avoid parsing tables or guessing CIDR overlaps.
-inspect_state() {
-    local state
-    state=$(python3 - "$pool" "$source" "$network" "$gateway" "$container" "$container_ip" "$owner" <<'PY'
-import ipaddress, json, subprocess, sys
-pool, source, bridge, gateway, name, address, owner = sys.argv[1:]
-def read(*args):
-    result = json.loads(subprocess.check_output(args))
-    if not isinstance(result, list):
-        sys.exit("Invalid inventory from " + args[0])
-    return result
+read_inventory() {
+    python3 - "$pool" "$subvolume" "$network" "$gateway" "$container" "$container_ip" "$owner" <<'PY'
+import ipaddress
+import json
+import subprocess
+import sys
 
-def lookup(key, *args):
-    rows = [r for r in read("incus", *args, "--format", "json") if r["name"] == key]
-    if len(rows) > 1:
-        sys.exit("Ambiguous resource " + key)
-    return rows[0] if rows else None
+pool_name, subvolume, bridge, gateway, container_name, container_ip, owner = sys.argv[1:]
+
 
 def require(ok, message):
     if not ok:
         sys.exit(message)
 
-p = lookup(pool, "storage", "list")
-n = lookup(bridge, "network", "list")
-c = lookup(name, "list")
-if p:
-    require(p["driver"] == "btrfs" and p["config"].get("source") == source,
-            "Conflicting pool driver or source")
-if n:
-    require(n["managed"] and n["type"] == "bridge", "Unmanaged or conflicting bridge")
-    for key, expected in {"user.forever": owner, "ipv4.address": gateway,
-                          "ipv4.nat": "true", "ipv6.address": "none"}.items():
-        require(n["config"].get(key) == expected, "Unexpected bridge option " + key)
-    require(n["config"].get("ipv4.dhcp", "true") != "false", "DHCP disabled")
-links = read("ip", "-j", "link", "show")
-require(not any(l["ifname"] == bridge for l in links) or n, "Interface name in use")
-subnet = ipaddress.ip_interface(gateway).network
-for route in read("ip", "-j", "-4", "route", "show", "table", "all"):
-    dst = route.get("dst", "default")
-    if dst in ("default", "0.0.0.0/0") or (n and route.get("dev") == bridge):
-        continue
-    require(not subnet.overlaps(ipaddress.ip_network(dst, strict=False)), "Route overlaps " + dst)
 
-status, nic = "missing", "no"
-if c:
-    require(p and n, "Existing instance missing its storage or bridge")
-    require(c["type"] == "container" and not c["profiles"], "Unexpected type or profiles")
-    cfg = c["config"]
-    require(cfg.get("user.forever") == owner and cfg.get("security.privileged") == "false",
+def read(*command):
+    rows = json.loads(subprocess.check_output(command))
+    require(isinstance(rows, list), "Invalid inventory from " + command[0])
+    return rows
+
+
+def lookup(name, *command):
+    rows = [row for row in read("incus", *command, "--format", "json") if row["name"] == name]
+    require(len(rows) <= 1, "Ambiguous resource " + name)
+    return rows[0] if rows else None
+
+
+def check_pool(pool):
+    require(pool["driver"] == "btrfs" and pool["config"].get("source") == subvolume,
+            "Conflicting pool driver or source")
+
+
+def check_network(network):
+    require(network["managed"] and network["type"] == "bridge", "Unmanaged or conflicting bridge")
+    config = network["config"]
+    expected = {
+        "user.forever": owner,
+        "ipv4.address": gateway,
+        "ipv4.nat": "true",
+        "ipv6.address": "none",
+    }
+    for key, value in expected.items():
+        require(config.get(key) == value, "Unexpected bridge option " + key)
+    require(config.get("ipv4.dhcp", "true") != "false", "DHCP disabled")
+
+
+def check_routes(network):
+    links = read("ip", "-j", "link", "show")
+    require(network or all(link["ifname"] != bridge for link in links), "Interface name in use")
+
+    subnet = ipaddress.ip_interface(gateway).network
+    for route in read("ip", "-j", "-4", "route", "show", "table", "all"):
+        destination = route.get("dst", "default")
+        is_default = destination in ("default", "0.0.0.0/0")
+        is_ours = network and route.get("dev") == bridge
+        if not is_default and not is_ours:
+            other = ipaddress.ip_network(destination, strict=False)
+            require(not subnet.overlaps(other), "Route overlaps " + destination)
+
+
+def check_container(container):
+    require(container["type"] == "container" and not container["profiles"],
+            "Unexpected type or profiles")
+    config = container["config"]
+    require(config.get("user.forever") == owner and config.get("security.privileged") == "false",
             "Unmarked or privileged instance")
-    status = c["status"].lower()
+    status = container["status"].lower()
     require(status in ("running", "stopped"), "Unexpected state " + status)
-    devices = c["devices"]
+
+    devices = container["devices"]
     require(set(devices) <= {"root", "eth0"}, "Unexpected additional device")
     root = devices.get("root", {})
-    require((root.get("type"), root.get("pool"), root.get("path")) == ("disk", pool, "/"),
+    require((root.get("type"), root.get("pool"), root.get("path")) == ("disk", pool_name, "/"),
             "Wrong root device")
-    if "eth0" in devices:
-        d = devices["eth0"]
-        require((d.get("type"), d.get("network"), d.get("name"), d.get("ipv4.address"))
-                == ("nic", bridge, "eth0", address), "Unexpected eth0")
-        nic = "yes"
-    require(status != "running" or nic == "yes", "Running instance missing eth0")
-print("yes" if p else "no", "yes" if n else "no", status, nic)
+
+    nic = devices.get("eth0")
+    if nic is not None:
+        found = (nic.get("type"), nic.get("network"), nic.get("name"), nic.get("ipv4.address"))
+        require(found == ("nic", bridge, "eth0", container_ip), "Unexpected eth0")
+    require(status == "stopped" or nic is not None, "Running instance missing eth0")
+    return status, nic is not None
+
+
+def yes_or_no(value):
+    return "yes" if value else "no"
+
+
+pool = lookup(pool_name, "storage", "list")
+network = lookup(bridge, "network", "list")
+container = lookup(container_name, "list")
+
+if pool:
+    check_pool(pool)
+if network:
+    check_network(network)
+check_routes(network)
+
+status, has_nic = "missing", False
+if container:
+    require(pool and network, "Existing instance missing its storage or bridge")
+    status, has_nic = check_container(container)
+
+print(yes_or_no(pool), yes_or_no(network), status, yes_or_no(has_nic))
 PY
-    ) || stop "Inventory check failed. Review the error above."
+}
+
+inspect_state() {
+    local state
+    state=$(read_inventory) || stop "Inventory check failed. Review the error above."
     read -r have_pool have_network status have_nic <<< "$state"
-    if [[ $have_pool == yes && ! -d $source ]]; then
+    if [[ $have_pool == yes && ! -d $subvolume ]]; then
         stop "Pool exists without its verified subvolume"
     fi
 }
 
 ensure_storage() {
-    if [[ ! -e $source ]]; then
-        btrfs subvolume create "$source"
+    if [[ ! -e $subvolume ]]; then
+        btrfs subvolume create "$subvolume"
         local id
         id=$(subvolume_id)
         [[ -n $id ]] || stop "Missing Btrfs subvolume UUID"
         (set -C; printf '%s %s\n' "$owner" "$id" > "$marker")
     fi
-    check_source
+    check_storage
     if [[ $have_pool == no ]]; then
-        incus storage create "$pool" btrfs source="$source"
+        incus storage create "$pool" btrfs source="$subvolume"
     fi
 }
 
@@ -212,17 +264,18 @@ wait_for_network() {
                END {exit !ok}' <<< "$addresses"; then
             return 0
         fi
-        if (( attempt < 30 )); then sleep 2; fi
+        (( attempt == 30 )) || sleep 2
     done
     stop "Expected $container_ip on eth0. Inspect incus info $container"
 }
 
 main() {
     trap 'log "Failed at line $LINENO. Inspect the error and retry after correction."' ERR
-    configure_environment "$@"
+    choose_environment "$@"
+    choose_schedule
     validate_host
     validate_mount
-    check_source
+    check_storage
     inspect_state
     log "$environment: pool=$have_pool bridge=$have_network instance=$status"
     if [[ $status == missing ]]; then

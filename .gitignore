@@ -1,13 +1,7 @@
 .DS_Store
-
-# Secrets
 .env*
 *.key
 *.pem
-
-# Database backups
 *.dump
 *.sql.gz
-
-# The personal note stays private
 welcome/note.*

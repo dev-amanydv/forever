@@ -14,6 +14,8 @@ Newest at the bottom. Add the date, the choice and the reason.
 
 **Two ways in: SSH on port 2222 and a browser editor.** SSH is how real servers are used. The browser needs no setup and is light on a 4 GB laptop. Port 22 is already the VPS's own SSH.
 
+**SSH uses the VPS's IP address, with no DNS name.** Decided on 2026-12-25. The main domain and the project addresses hide the IP behind Cloudflare, and a name like `ssh.amanydv.in` would show it to anyone. The address goes in her SSH config, never in this repo.
+
 **Cloudflare Tunnel and Access for the browser.** No open web ports, no change to the existing nginx, and an emailed login code instead of a password.
 
 **Aman builds, Claude reviews.** The project is also for learning.
@@ -41,3 +43,23 @@ Newest at the bottom. Add the date, the choice and the reason.
 **`health.sh` does not watch khata.** khata has run on the VPS since 2026-12-24, in `khata-khata-web-1`, `khata-khata-api-1` and `khata-backup-1`. Aman chose on 2026-12-25 to leave it out. It does not clash with this project's network or port 2222. A clean `health.sh` says nothing about khata.
 
 **`incus-base` on the VPS, not the full `incus` package.** It is the same Incus for containers only. It adds 14 packages instead of about 100, because it leaves out virtual machine support, and the VPS disk is 75% full. The practice VM has the full package. Docker inside the container works with both.
+
+**Where the tools in her machine come from.** Docker, Node and Caddy come from their makers' own apt sources, because Ubuntu's versions are old or lack parts. `bootstrap.sh` checks the fingerprint of each signing key. Node 26 is the current long-term version, supported until April 2029. `unattended-upgrades` only covers Ubuntu's packages, so the rest need `sudo apt upgrade` now and then.
+
+**code-server has a fixed version and checksum.** It has no apt source, so it is downloaded from GitHub and checked. It does not update itself. To update it on a machine that already has it, install the newer `.deb` by hand.
+
+**code-server has no login of its own.** It only listens on `127.0.0.1:8080` inside the container, and Cloudflare Access is the login. So the Access rule must exist before the tunnel points at it, and port 8080 must never be published.
+
+**The tunnel's token sits in a file, read by the tunnel's own account.** Cloudflare's `cloudflared service install TOKEN` puts the token in the service file and the process list, where every account can read it. systemd's own way of passing secrets to a service (`LoadCredential`) fails in this kind of container, so the file is readable by root and the `cloudflared` account only. Snapshots of the container include the token.
+
+**No comments in the code.** Aman's choice on 2026-12-25. Names say what each part does, and the reasons live here. These parts look like they could be simplified, but each one is needed:
+
+- **`main` is the last line of a script.** The scripts are sent through `bash -s`, so a command inside could otherwise read the rest of the script as its own input.
+- **`</dev/null` after `incus exec` and `apt-get`.** Same reason.
+- **`firewall.sh` uses `iptables-restore --noflush`.** Without it, every other rule in those tables would be deleted, including Docker's.
+- **`forever-firewall.service` says `Wants=docker.service`, not `Requires`.** With `Requires`, stopping Docker would stop Incus too.
+- **`bootstrap.sh` writes the SSH settings before installing the server.** That way it never runs with the defaults.
+- **No dots in the username.** `sudo` skips files in `sudoers.d` that have a dot in their name.
+- **`machine.sh` tests SSH first.** The server only starts when someone connects, and the later checks need it running.
+- **`machine.sh` reads the full output of `sshd -T` before searching it.** Piping it straight into `grep -q` fails at random.
+- **`isolation.sh` first checks that a port is open from the VPS.** A closed port looks the same as a blocked one.

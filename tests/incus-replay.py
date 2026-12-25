@@ -1,131 +1,143 @@
-"""Offline provisioning tests. All infrastructure commands are replaced by fixtures."""
 import json
 import os
-from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
-
-mock = r'''
-import os, json, sys
 from pathlib import Path
-cmd = Path(sys.argv[0]).name
-a = sys.argv[1:]
-db = Path(os.environ["DATABASE"])
-s = json.loads(db.read_text())
-fail = os.environ["FAIL"]
-def finish(text="", code=0):
-    print(text)
-    sys.exit(code)
-def change():
-    s["writes"].append(cmd+" "+" ".join(a))
-    db.write_text(json.dumps(s))
-    sys.exit()
-def inventory(key):
-    finish(json.dumps([s[key]] if key in s else []))
-uuid="12345678-1234-1234-1234-123456789012"
-if cmd == "hostname": finish("lima-practice")
-if cmd == "findmnt":
-    finish({"SOURCE":"UUID="+uuid, "FSTYPE":"btrfs","LABEL":"forever-data",
-            "UUID":"wrong" if fail=="mount" else uuid}[a[-3]])
-if cmd == "flock": finish()
-if cmd == "btrfs":
-    if a[1]=="create":
-        Path(a[2]).mkdir()
-        change()
-    finish("UUID: sample-id")
-if cmd=="ip":
-    finish('[{"dst":"10.77.0.0/16","dev":"other"}]' if fail=="overlap" and "route" in a else '[]')
-if cmd=="timeout": os.execvp(a[1],a[1:])
-if cmd=="sleep": finish()
-if cmd!="incus": finish("unknown mock",99)
-if a[:2]==["remote","get-default"]: finish("local")
-if os.environ.get("INCUS_PROJECT")!="default": finish("Project not pinned",99)
-if a[:2]==["image","info"]: finish("",int(fail=="offline"))
-if a[0]=="list": inventory("instance")
-if a[1]=="list":
-    if fail=="inventory": finish("",1)
-    inventory(a[0])
-if a[1]=="create":
-    if fail==a[0]: finish("",1)
-    s[a[0]]={"name":a[2],"driver":"btrfs","type":"bridge","managed":True,
-             "config":dict(t.split("=",1) for t in a if "=" in t)}
-    change()
-if a[0]=="init":
-    if fail=="init": finish("",1)
-    s["instance"]={"name":a[2],"profiles":[],"type":"container","status":"Stopped",
-      "config":dict(t.split("=",1) for t in a if "=" in t),
-      "devices":{"root":{"pool":a[a.index("--storage")+1],"type":"disk","path":"/"}}}
-    change()
-c=s["instance"]
-if a[:3]==["config","device","add"]:
-    if fail=="nic": finish("",1)
-    c["devices"][a[4]]=dict(type=a[5],**dict(t.split("=",1) for t in a[6:]))
-    change()
-if a[:2]==["config","get"]: finish(c["config"].get(a[3],""))
-if a[:2]==["config","set"]:
-    key,value=a[3].split("=",1)
-    if key==fail: finish("",1)
-    c["config"][key]=value
-    change()
-if a[0]=="start":
-    if fail=="start": finish("",1)
-    c["status"]="Running"
-    change()
-if a[0]=="exec": finish("2: eth0 inet 10.77.0.10/24")
-finish("Unexpected command: "+repr(a),99)
-'''
-root=Path(__file__).resolve().parents[1]
-script=(root/"host/incus.sh").read_text()
-with tempfile.TemporaryDirectory() as d:
-    tmp=Path(d)
-    disk=tmp/"disk"
-    disk.mkdir()
-    db=tmp/"db"
-    db.write_text('{"writes":[]}')
-    def read(): return json.loads(db.read_text())
-    def save(s): db.write_text(json.dumps(s))
-    for tool in "hostname findmnt flock incus btrfs ip timeout sleep".split():
-        path=tmp/tool
-        path.write_text("#!"+sys.executable+"\n"+mock)
-        path.chmod(0o700)
-    # Restrict the test PATH to mocks and the small set of read-only utilities.
-    import shutil
-    for tool in ("date","awk","cat","python3"):
-        (tmp/tool).symlink_to(shutil.which(tool))
-    text=script.replace('folder=/mnt/forever','folder="'+str(disk)+'"').replace(
-        '/run/forever-provision.lock',str(tmp/'lock')).replace('$EUID','0')
-    def run(fail='',ok=False,readonly=False):
-        before=read()["writes"]
-        proc=subprocess.run(["/bin/bash","-s","--","practice"],input=text,
-            env=dict(os.environ,PATH=d,DATABASE=str(db),FAIL=fail,TZ="UTC"),
-            capture_output=True,text=True,timeout=45)
-        assert (proc.returncode==0)==ok,(fail,proc.stderr)
-        if readonly: assert read()["writes"]==before,fail
-        print("PASS",fail or "resume",proc.stderr.strip().splitlines()[-1],flush=True)
-    for fail in ("mount","inventory","overlap","offline"):
-        run(fail,readonly=True)
-    for failure,key in [("storage",None),("network","storage"),("init","network"),
-                        ("nic","instance"),("limits.memory","instance"),("start","instance")]:
-        run(failure)
-        if key: assert key in read(),failure
-    run(ok=True)
-    state=read()
-    assert state["instance"]["config"]["limits.memory"]=="1GiB"
-    assert state["instance"]["config"]["snapshots.schedule"]=="30 20 * * *"
-    run("offline",ok=True,readonly=True)
-    for name,field,value in [("storage","source","/other"),("network","user.forever","foreign"),
-          ("instance","security.privileged","true"),("instance","limits.memory","2GiB")]:
-        altered=read()
-        altered[name]["config"][field]=value
-        save(altered)
-        run(field,readonly=True)
-        save(state)
 
-    # Start over only in the generated fixture directory.
-    (disk/".forever-subvolume").unlink()
-    (disk/"incus").rmdir()
-    save({"writes":[]})
-    run("fresh",ok=True)
-    run("repeat",ok=True,readonly=True)
-    assert read()["instance"]["status"]=="Running"
+TESTS = Path(__file__).resolve().parent
+SCRIPT = (TESTS.parent / "host/incus.sh").read_text()
+MOCK = (TESTS / "incus_mock.py").read_text()
+MOCKED_TOOLS = ("btrfs", "findmnt", "flock", "hostname", "incus", "ip", "sleep", "timeout")
+REAL_TOOLS = ("awk", "cat", "date", "python3")
+
+STOPPED_BEFORE_ANY_CHANGE = ("mount", "inventory", "overlap", "offline")
+STOPPED_PARTWAY = (
+    ("storage", None),
+    ("network", "storage"),
+    ("init", "network"),
+    ("nic", "instance"),
+    ("limits.memory", "instance"),
+    ("start", "instance"),
+)
+CHANGED_BY_SOMEONE_ELSE = (
+    ("storage", "source", "/other"),
+    ("network", "user.forever", "foreign"),
+    ("instance", "security.privileged", "true"),
+    ("instance", "limits.memory", "2GiB"),
+)
+
+
+class Sandbox:
+    def __init__(self, folder):
+        self.folder = folder
+        self.disk = folder / "disk"
+        self.database = folder / "database"
+        self.disk.mkdir()
+        self.save({"writes": []})
+        self.install_tools()
+        self.script = self.redirect_paths(SCRIPT)
+
+    def install_tools(self):
+        for tool in MOCKED_TOOLS:
+            path = self.folder / tool
+            path.write_text(f"#!{sys.executable}\n{MOCK}")
+            path.chmod(0o700)
+        for tool in REAL_TOOLS:
+            (self.folder / tool).symlink_to(shutil.which(tool))
+
+    def redirect_paths(self, script):
+        replacements = {
+            "folder=/mnt/forever": f'folder="{self.disk}"',
+            "/run/forever-provision.lock": str(self.folder / "lock"),
+            "$EUID": "0",
+        }
+        for old, new in replacements.items():
+            assert old in script, old
+            script = script.replace(old, new)
+        return script
+
+    def read(self):
+        return json.loads(self.database.read_text())
+
+    def save(self, state):
+        self.database.write_text(json.dumps(state))
+
+    def empty(self):
+        (self.disk / ".forever-subvolume").unlink()
+        (self.disk / "incus").rmdir()
+        self.save({"writes": []})
+
+    def run(self, name, failure="", succeeds=False, changes_nothing=False):
+        writes_before = self.read()["writes"]
+        environment = dict(
+            os.environ,
+            PATH=str(self.folder),
+            DATABASE=str(self.database),
+            FAIL=failure,
+            TZ="UTC",
+        )
+        result = subprocess.run(
+            ["/bin/bash", "-s", "--", "practice"],
+            input=self.script,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=45,
+        )
+        assert (result.returncode == 0) == succeeds, (name, result.stderr)
+        if changes_nothing:
+            assert self.read()["writes"] == writes_before, name
+        print("PASS", name, result.stderr.strip().splitlines()[-1], flush=True)
+
+
+def test_early_failures(sandbox):
+    for failure in STOPPED_BEFORE_ANY_CHANGE:
+        sandbox.run(failure, failure=failure, changes_nothing=True)
+
+
+def test_resume_after_each_failure(sandbox):
+    for failure, created in STOPPED_PARTWAY:
+        sandbox.run(failure, failure=failure)
+        assert created is None or created in sandbox.read(), failure
+    sandbox.run("resume", succeeds=True)
+
+    config = sandbox.read()["instance"]["config"]
+    assert config["limits.memory"] == "1GiB"
+    assert config["snapshots.schedule"] == "30 20 * * *"
+
+
+def test_second_run_works_offline(sandbox):
+    sandbox.run("offline again", failure="offline", succeeds=True, changes_nothing=True)
+
+
+def test_refuses_foreign_changes(sandbox):
+    original = sandbox.read()
+    for resource, key, value in CHANGED_BY_SOMEONE_ELSE:
+        altered = sandbox.read()
+        altered[resource]["config"][key] = value
+        sandbox.save(altered)
+        sandbox.run(f"changed {key}", changes_nothing=True)
+        sandbox.save(original)
+
+
+def test_fresh_install(sandbox):
+    sandbox.empty()
+    sandbox.run("fresh", succeeds=True)
+    sandbox.run("repeat", succeeds=True, changes_nothing=True)
+    assert sandbox.read()["instance"]["status"] == "Running"
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder:
+        sandbox = Sandbox(Path(folder))
+        test_early_failures(sandbox)
+        test_resume_after_each_failure(sandbox)
+        test_second_run_works_offline(sandbox)
+        test_refuses_foreign_changes(sandbox)
+        test_fresh_install(sandbox)
+
+
+if __name__ == "__main__":
+    main()
