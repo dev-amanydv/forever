@@ -143,7 +143,7 @@ Each step: learn the idea, write it, review, test in the practice VM, run on the
 **Phase 5: Handover.** *Docker Compose, full stack*
 - `docs/containers.md`: a guide to running Redis, Postgres and MongoDB from the browser editor. Then `welcome/` with your note.
 - Rehearse on a slow laptop, then take a `handover` snapshot.
-- At handover: add her email and start in the browser. Set up her SSH key together later, and remove your temporary key. Tell her VPS admins can technically see her files, and check who still needs the `opc` and `dheeraj` accounts.
+- At handover: add her email and start in the browser. Send her a ready-made SSH key and config, and remove your temporary key. Tell her VPS admins can technically see her files, and check who still needs the `opc` and `dheeraj` accounts.
 
 ## Looking after it
 

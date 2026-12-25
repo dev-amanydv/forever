@@ -67,3 +67,5 @@ Newest at the bottom. Add the date, the choice and the reason.
 **The GitHub repo is public.** Aman's choice on 2026-12-25. It was renamed from `forever` to `forever-cloud`. Anyone can read the firewall rules, the login setup and the open problems in the notes, so passwords, keys, tokens and the VPS IP address stay out, as before.
 
 **One guide instead of example projects.** Aman's choice on 2026-12-25. `docs/containers.md` shows how to run Redis, Postgres and MongoDB with plain `docker run`, and what each link looks like. The Postgres, Redis and todo examples are removed, and stay in the git history.
+
+**Aman makes her SSH key and sends it to her.** Aman's choice on 2026-12-25, because making a key and a config herself would be too much at the start. The usual way is that a private key never leaves the laptop it was made on. To limit the risk, the key is only for her machine, has a passphrase that is sent another way, and can be stopped by deleting one line from `authorized_keys`.

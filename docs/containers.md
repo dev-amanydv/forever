@@ -208,7 +208,7 @@ Only the machine and port in the link change.
 |---|---|
 | The editor's terminal, `ssh forever`, or desktop VS Code connected with Remote-SSH | `localhost:5432` |
 | Another container | `postgres:5432`, the container's name |
-| Your own laptop | `localhost:5432`, while an SSH tunnel is open |
+| Your own laptop | `localhost:5432`, while `ssh forever` is open |
 
 ### From another container
 
@@ -234,132 +234,62 @@ Here the port is always the one inside the container, the second number after `-
 
 ### From your own laptop
 
-Open an SSH tunnel first, as shown in [Use the containers from your laptop](#use-the-containers-from-your-laptop). The links at the top of this page then work there too.
+Connect with `ssh forever` first, as shown in [Use the containers from your laptop](#use-the-containers-from-your-laptop). The links at the top of this page then work there too.
 
 `dev.amanydv.in:5432` does not work. That address only carries the editor.
 
 ## Set up SSH on your laptop
 
-You do this once. SSH gives you a terminal on the cloud machine without the browser, and it carries the tunnel that lets your laptop use the containers.
+You do this once. Afterwards, one command gives you a terminal on the cloud machine and lets your laptop use the containers.
 
-You log in with a key instead of a password. A key is a pair of files: the **private** key stays on your laptop, and the **public** key goes on the cloud machine.
-
-These steps are for Windows 10 or 11. Commands marked **laptop** go in Windows Terminal or PowerShell. Commands marked **cloud machine** go in the browser editor's terminal.
-
-### 1. Check that SSH is installed (laptop)
-
-```powershell
-ssh -V
-```
-
-It prints a version. If the command isn't found, open **Settings**, search for **Optional features** and add **OpenSSH Client**.
-
-### 2. Make your key (laptop)
-
-```powershell
-ssh-keygen -t ed25519
-```
-
-- Press `Enter` to accept the suggested file.
-- If it says the file already exists, answer `n`. You already have a key and can use it.
-- Choose a passphrase. It protects the key if someone gets your laptop. Nothing appears while you type it.
-
-This makes two files in the `.ssh` folder of your user folder:
+Aman sends you a zip with two files, and tells you a passphrase separately:
 
 | File | What it is |
 |---|---|
-| `id_ed25519` | The private key. Never send, paste or upload it anywhere |
-| `id_ed25519.pub` | The public key. This one is safe to share |
+| `forever_key` | Your private key. It logs you in, so never share it or upload it anywhere |
+| `config` | The machine's address and your username, so that you only type `ssh forever` |
 
-### 3. Copy the public key (laptop)
+These steps are for Windows 10 or 11.
 
-```powershell
-Get-Content $HOME\.ssh\id_ed25519.pub | Set-Clipboard
-```
+**1. Unzip the file.** Right-click it and choose **Extract All**.
 
-It is now on your clipboard: one long line that starts with `ssh-ed25519`.
-
-### 4. Add it to the cloud machine (cloud machine)
-
-Type this in the browser editor's terminal, with your key pasted between the quotes:
-
-```bash
-echo 'PASTE_YOUR_PUBLIC_KEY_HERE' >> ~/.ssh/authorized_keys
-```
-
-Use `>>`, with two arrows. A single `>` would remove the keys that are already there.
-
-Check it. You should see one line for each key, and yours should be the last:
-
-```bash
-ssh-keygen -lf ~/.ssh/authorized_keys
-```
-
-### 5. Note three things (cloud machine)
-
-- **Your username:**
-
-  ```bash
-  whoami
-  ```
-
-- **The machine's fingerprint**, which you compare in step 7:
-
-  ```bash
-  ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-  ```
-
-- **The server address.** Ask Aman for it. Don't put it in a public place, such as a GitHub repo.
-
-### 6. Write the SSH config (laptop)
-
-The config gives the machine a short name, so you don't type the address every time.
+**2. Open your `.ssh` folder.** Open Windows Terminal or PowerShell and run these. If the first one says the folder already exists, that's fine:
 
 ```powershell
-New-Item $HOME\.ssh\config
+mkdir $HOME\.ssh
 ```
-
-If it says the file already exists, that's fine. Open it:
 
 ```powershell
-notepad $HOME\.ssh\config
+explorer $HOME\.ssh
 ```
 
-Paste this, put in your own values for `SERVER_ADDRESS` and `YOUR_USERNAME`, and save:
+**3. Move both files into that folder.** If it already has a file called `config`, don't replace it. Ask Aman.
 
-```
-Host forever forever-tunnel
-    HostName SERVER_ADDRESS
-    Port 2222
-    User YOUR_USERNAME
-    IdentityFile ~/.ssh/id_ed25519
-    ServerAliveInterval 60
-
-Host forever-tunnel
-    ExitOnForwardFailure yes
-    LocalForward 6379 localhost:6379
-    LocalForward 5432 localhost:5432
-    LocalForward 27017 localhost:27017
-```
-
-| Line | Meaning |
-|---|---|
-| `Host` | The short names. `forever` opens a terminal, `forever-tunnel` is for the containers |
-| `HostName`, `Port`, `User` | Where to connect, and as who |
-| `IdentityFile` | Your private key |
-| `ServerAliveInterval 60` | Send a small message every minute, so an idle connection stays open |
-| `LocalForward 6379 localhost:6379` | Send port 6379 on the laptop to port 6379 on the cloud machine |
-| `ExitOnForwardFailure yes` | Stop with an error if a port can't be used, instead of carrying on without it |
-
-### 7. Connect (laptop)
+**4. Connect:**
 
 ```powershell
 ssh forever
 ```
 
-The first time, it shows a fingerprint and asks whether to continue. Compare it with the one from step 5. If they are the same, type `yes`. If not, type `no` and tell Aman.
+The first time, it shows a fingerprint and asks whether to continue. To check that it's the right machine, run this in the [browser editor's terminal](#open-the-editor-and-its-terminal) and compare the two:
 
-Enter your key's passphrase if you set one. The prompt changes to the cloud machine's, and you are in. `exit` brings you back to the laptop.
+```bash
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+If they are the same, type `yes`. If not, type `no` and tell Aman.
+
+Then type the passphrase. Nothing appears while you type it. When the prompt changes to the cloud machine's, you are in. `exit` closes the connection.
+
+**5. Clean up.** Once it works, delete the zip and the extracted folder.
+
+From now on you only need `ssh forever` and the passphrase. To choose your own passphrase, run this on the laptop:
+
+```powershell
+ssh-keygen -p -f $HOME\.ssh\forever_key
+```
+
+Use the key only on your own laptop. On a shared or college computer, use the browser editor.
 
 ## Look around the machine with SSH
 
@@ -384,12 +314,6 @@ If the browser editor stops responding, restart it from here:
 sudo systemctl restart code-server@$USER
 ```
 
-**Run one command without staying logged in (laptop):**
-
-```powershell
-ssh forever docker ps
-```
-
 **Copy a file to your home folder there, and back (laptop):**
 
 ```powershell
@@ -412,15 +336,15 @@ your code  ->  localhost:5432 on the laptop  ->  SSH  ->  localhost:5432 on the 
 
 Nothing is opened to the internet, and the laptop doesn't need Docker.
 
-**1. Start the containers on the cloud machine.** Connect with `ssh forever` and use the start commands for [Redis](#redis), [Postgres](#postgres) or [MongoDB](#mongodb). If they are already running, skip this.
-
-**2. Open the tunnel (laptop):**
+**1. Connect, and leave the window open (laptop):**
 
 ```powershell
-ssh -N forever-tunnel
+ssh forever
 ```
 
-It prints nothing and doesn't return. That means it's working. Leave the window open, and use another one for everything else. `Ctrl+C` closes the tunnel, and the containers keep running.
+This opens the tunnel too. It stays open as long as this window is connected.
+
+**2. Start the containers in that window**, with the start commands for [Redis](#redis), [Postgres](#postgres) or [MongoDB](#mongodb). If they are already running, skip this.
 
 **3. Use the same links on your laptop:**
 
@@ -429,6 +353,8 @@ It prints nothing and doesn't return. That means it's working. Leave the window 
 | Redis | `redis://localhost:6379` |
 | Postgres | `postgresql://student:example@localhost:5432/practice` |
 | MongoDB | `mongodb://student:example@localhost:27017/practice?authSource=admin` |
+
+When you close the window, the links stop working on the laptop. The containers keep running, and the links work again the next time you connect.
 
 The Node examples above work on the laptop without changes, if Node is installed there.
 
@@ -444,23 +370,23 @@ A database app such as DBeaver, pgAdmin or MongoDB Compass takes either the link
 
 ### If the laptop already uses a port
 
-This happens when Postgres is also installed on the laptop. Change the first number in the SSH config:
+This happens when Postgres is also installed on the laptop. Open the config:
+
+```powershell
+notepad $HOME\.ssh\config
+```
+
+Change the first number on that line, and save:
 
 ```
     LocalForward 5433 localhost:5432
 ```
 
-Close the tunnel and open it again. On the laptop, the link now has `localhost:5433`. Nothing changes on the cloud machine.
+Connect again. On the laptop, the link now has `localhost:5433`. Nothing changes on the cloud machine.
 
-### Another port, only once
+### See a web app
 
-You don't need to change the config for this. For example, to see a web app that runs on port 3000 of the cloud machine:
-
-```powershell
-ssh -N -L 3000:localhost:3000 forever
-```
-
-Then open <http://localhost:3000> on the laptop.
+You don't need the tunnel for this. An app that runs on port 3000 of the cloud machine is at <https://preview.amanydv.in>, with the same login as the editor.
 
 ### Desktop VS Code
 
@@ -470,15 +396,22 @@ VS Code on the laptop can also work on the cloud machine directly. Install the *
 
 | What you see | What to do |
 |---|---|
-| `Permission denied (publickey)` | The machine doesn't know your key. Check the username in the config, then repeat steps 3 and 4 |
-| `Connection timed out` | Check the address and `Port 2222` in the config. Some college and office networks block this port, so try a phone hotspot |
-| `Could not resolve hostname forever` | The config isn't being read. Check that the file is called `config`, not `config.txt` |
+| `Could not resolve hostname forever` | The config isn't being read. Check that it's in the `.ssh` folder and called `config`, not `config.txt` |
+| `Permission denied (publickey)` | Check that `forever_key` is in the `.ssh` folder. If it is, ask Aman |
+| `UNPROTECTED PRIVATE KEY FILE` | Other accounts on the laptop can read the key. Run the command below this table |
+| `Connection timed out` | Some college and office networks block this connection. Try a phone hotspot |
 | `REMOTE HOST IDENTIFICATION HAS CHANGED` | The machine has a different fingerprint than before. Stop and ask Aman before you continue |
-| `Address already in use` when opening the tunnel | A tunnel is already open in another window, or the laptop uses that port itself |
-| `open failed: connect failed: Connection refused` in the tunnel window | The tunnel works, but that container isn't running. Start it on the cloud machine |
-| `ECONNREFUSED` on the laptop | The tunnel is closed. Open it again |
+| `Address already in use` when you connect | If `ssh forever` is open in another window, ignore it. The first window carries the links. Otherwise [the laptop uses that port itself](#if-the-laptop-already-uses-a-port) |
+| `open failed: connect failed: Connection refused` in the SSH window | The tunnel works, but that container isn't running. Start it |
+| `ECONNREFUSED` on the laptop | The SSH window is closed. Run `ssh forever` again |
 
-If you lose the laptop, or someone else may have your private key, remove its line from `~/.ssh/authorized_keys` using the browser editor. That key then stops working.
+This makes the key readable by your account only:
+
+```powershell
+icacls $HOME\.ssh\forever_key /inheritance:r /grant:r "${env:USERNAME}:F"
+```
+
+If you lose the laptop, or someone else may have the key, tell Aman straight away. You can also stop the key yourself: in the browser editor, delete the line that ends with `her-laptop` from `~/.ssh/authorized_keys`.
 
 ## Everyday commands
 
