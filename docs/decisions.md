@@ -65,3 +65,5 @@ Newest at the bottom. Add the date, the choice and the reason.
 - **`isolation.sh` first checks that a port is open from the VPS.** A closed port looks the same as a blocked one.
 
 **The GitHub repo is public.** Aman's choice on 2026-12-25. It was renamed from `forever` to `forever-cloud`. Anyone can read the firewall rules, the login setup and the open problems in the notes, so passwords, keys, tokens and the VPS IP address stay out, as before.
+
+**One guide instead of example projects.** Aman's choice on 2026-12-25. `docs/containers.md` shows how to run Redis, Postgres and MongoDB with plain `docker run`, and what each link looks like. The Postgres, Redis and todo examples are removed, and stay in the git history.

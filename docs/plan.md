@@ -141,7 +141,7 @@ Each step: learn the idea, write it, review, test in the practice VM, run on the
 - Cloudflare Zero Trust (Free plan; it may ask for a card), tunnel, and a login rule for your email. The tunnel token goes straight into the container, never in chat or git.
 
 **Phase 5: Handover.** *Docker Compose, full stack*
-- `examples/` for Postgres, Redis and a small React and Node app, with short READMEs. Then `welcome/` with your note.
+- `docs/containers.md`: a guide to running Redis, Postgres and MongoDB from the browser editor. Then `welcome/` with your note.
 - Rehearse on a slow laptop, then take a `handover` snapshot.
 - At handover: add her email and start in the browser. Set up her SSH key together later, and remove your temporary key. Tell her VPS admins can technically see her files, and check who still needs the `opc` and `dheeraj` accounts.
 
@@ -165,5 +165,5 @@ Each step: learn the idea, write it, review, test in the practice VM, run on the
 | SSH from your Mac on port 2222 | Key works; password, root and unknown keys are refused |
 | Scan the VM from your Mac | 2222 is the only newly open port |
 | Open `dev.amanydv.in` in a private window | Login page, never the editor |
-| Clone the example, `docker compose up`, preview it, publish it with Caddy, take it down | Works from both the browser and SSH, using only standard commands |
+| Start a container from the guide, connect with its link, preview an app, publish it with Caddy, take it down | Works from both the browser and SSH, using only standard commands |
 | Run `undo.sh` on the firewall, then re-apply | Rules match the saved copy, then return |

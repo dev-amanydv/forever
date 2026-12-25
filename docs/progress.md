@@ -67,15 +67,11 @@ Still to do:
 - [x] Aman opened the todo app at `preview.amanydv.in` on 2026-12-25. At `dev.amanydv.in/proxy/3000/` it is a blank page, because its files are asked for at `/assets/`, which is the editor's address there
 - [ ] At handover, add her email to the Access policy
 
-**Phase 5, the handover, is next.** The examples, in this order, each with a short README and tested in the practice VM:
+**Phase 5, the handover, is next.** Aman removed the examples from the VPS container on 2026-12-25, and they are gone from the repo too. One guide replaces them:
 
-- [x] `examples/postgres`: a database in Docker Compose that keeps its data
-- [x] `examples/redis`: the same idea, smaller
-- [x] `examples/todo`: a small React and Node app that uses Postgres, runs on port 3000, and can be published with Caddy
-
-All three passed in the practice VM on 2026-12-25, following their READMEs: data survives `down` and a machine restart, bad input is refused, Caddy publishes the app, and the page updates while the code changes. Aman asked Claude to write them. The passwords in them are only the word `example`, for databases that can't be reached from outside.
-
-- [x] The examples are in `~/examples` in the VPS container and all three pass there. The todo app is still running. The README there is older than the one in the repo: it lacks the row about the blank page. Before handover, copy it again and run `docker compose down -v` in `~/examples/todo`
+- [x] `docs/containers.md`: how to run Redis, Postgres and MongoDB from the browser editor, and the link for each. Aman asked Claude to write it
+- [x] Tested in the practice VM on 2026-12-25: the start commands, the links from Node, from another container and through an SSH tunnel, and that data survives removing the containers. Not tested on the VPS. The passwords in it are only the word `example`, for databases that can't be reached from outside
+- [ ] Decide how she gets the guide, for example as a file in her home folder or on the welcome page
 - [ ] Add the public names to the tunnel, starting with `todo.amanydv.in` to `http://localhost:80`. These have no login on purpose
 - [ ] `welcome/`: the page at `forever.amanydv.in` with Aman's note. The note stays out of the repo
 - [ ] Rehearse on a slow laptop, take an Oracle volume backup, then a `handover` snapshot
