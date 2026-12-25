@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## Now
 
@@ -37,11 +37,15 @@ Passed in the practice VM:
 - [x] A second run of `host/incus.sh` on Incus 7.0 changes nothing
 - [x] Restoring the `before-docker` snapshot
 - [x] The container works behind the VPS's firewall rules, with Docker also on the host, once `host/firewall.sh` has run
+- [x] Boot with the data disk missing, tested on 2026-12-25 by detaching it from the VM:
+  - The VM boots, and SSH and Docker work. Missing swap delays boot by 10 seconds. The wait for the data disk, 90 seconds, runs in the background
+  - Incus starts, marks the pool `UNAVAILABLE` and leaves the container off. Starting it by hand and running `host/incus.sh` both refuse, and nothing is written to the empty `/mnt/forever`
+  - If the disk arrives late, Incus finds it within a minute and starts the container by itself. After a normal restart, everything passes again
+  - Not tested: the disk disappearing while the container is running
 
 Still to test before the VPS:
 
 - [ ] A nightly snapshot appears by itself. The schedule is set but has not been seen working
-- [ ] Boot with the data disk missing. The script checks the disk when it runs, but not when Incus starts at boot
 
 **On the VPS, `host/firewall.sh` must run before `host/incus.sh`.** A read-only check on 2026-12-24 showed that its firewall would block the container in two places:
 
@@ -97,7 +101,7 @@ Tested in the practice VM: the rules return after a restart, and stopping Docker
   limactl shell --workdir / practice sudo bash -s -- /dev/disk/by-path/virtio-pci-0000:00:07.0 < host/disk.sh
   ```
 - Practice VM: Lima, Ubuntu 24.04 ARM, 2 cores, 3 GB RAM, with a blank 100 GB disk. Config in `practice/lima.yaml`. Go inside with `limactl shell practice`, stop it with `limactl stop practice`.
-- `host/health.sh`: checks memory, disk, the expected containers and the three APIs. Exits `0` if all is fine, `1` if not. Tested on the VPS with healthy and failing cases. Update the `expected` list when a container is added or renamed. Run it from the repo root:
+- `host/health.sh`: checks memory, the main disk, the data disk and swap, the expected containers and the three APIs. Exits `0` if all is fine, `1` if not. Tested on the VPS with healthy and failing cases. The data disk check was added on 2026-12-25, because a missing disk leaves no failed service. It was clean on the VPS, and in the practice VM it caught a missing, wrong or read-only disk and swap being off. Update the `expected` list when a container is added or renamed. It does not watch khata, see `docs/decisions.md`. Run it from the repo root:
 
   ```bash
   ssh forever-vps 'bash -s' < host/health.sh
@@ -117,5 +121,5 @@ Tested in the practice VM: the rules return after a restart, and stopping Docker
 - [ ] The VPS has a reboot pending. Do it separately from this project's changes
 - [ ] `hireflow-agent` uses about 746 MB of its 768 MB limit
 - [ ] The `shared-redis` password is written in its health check command, so anyone who can run `docker inspect` can read it. Consider changing it, separately from this project
-- [ ] The VPS boot disk went from 64% to 69% full between 2026-12-22 and 2026-12-23, about 14 GB left. Likely cause: each firstreport deploy leaves an old ~1 GB image behind. Docker reports about 10 GB of images as reclaimable. Aman decides which rollback images to keep
+- [ ] The VPS boot disk went from 64% to 69% full between 2026-12-22 and 2026-12-23, and was 75% full on 2026-12-25, about 12 GB left. `health.sh` fails at 85%. khata added about 1.8 GB of images. Likely cause: each firstreport deploy leaves an old ~1 GB image behind. Docker reports about 10 GB of images as reclaimable. Aman decides which rollback images to keep
 - [ ] Find out what she is learning now. Assuming React and Node until then

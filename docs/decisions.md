@@ -35,3 +35,7 @@ Newest at the bottom. Add the date, the choice and the reason.
 **The container's firewall rules use their own chains, connected through `INPUT` and Docker's `DOCKER-USER`.** Docker checks `DOCKER-USER` first and does not change what is in it, so the rules survive a Docker restart. `host/undo.sh` deletes these chains by name. It does not load the saved copy, because that would also drop rules Docker added later. Only IPv4 rules are needed, because Incus turns IPv6 off on this network.
 
 **No firewall, no container.** Incus requires `forever-firewall.service`, so if the rules fail at boot, the container stays off instead of running unprotected. Only her machine is affected. The live projects run in Docker, which does not depend on it.
+
+## 2026-12-25
+
+**`health.sh` does not watch khata.** khata has run on the VPS since 2026-12-24, in `khata-khata-web-1`, `khata-khata-api-1` and `khata-backup-1`. Aman chose on 2026-12-25 to leave it out. It does not clash with this project's network or port 2222. A clean `health.sh` says nothing about khata.

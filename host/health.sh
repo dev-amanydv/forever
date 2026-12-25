@@ -21,6 +21,40 @@ check_disc() {
     fi
 }
 
+check_data_disk() {
+    echo "== Data disk =="
+    folder=/mnt/forever
+
+    # Without the disk, the folder still exists on the main disk, so check what is mounted there
+    label=$(findmnt -no LABEL --mountpoint "$folder")
+    if [[ $label != forever-data ]]; then
+        echo "NEEDS ATTENTION: forever-data is not mounted at $folder"
+        failed=1
+    else
+        # Linux can switch a disk to read-only after errors
+        options=$(findmnt -no OPTIONS --mountpoint "$folder")
+        if [[ ,$options, != *,rw,* ]]; then
+            echo "NEEDS ATTENTION: $folder is read-only"
+            failed=1
+        fi
+
+        usage=$(df --output=pcent "$folder" | tail -1 | tr -dc '0-9')
+        echo "Usage: ${usage}%"
+        if [[ -z $usage || $usage -ge 85 ]]; then
+            echo "NEEDS ATTENTION"
+            failed=1
+        fi
+    fi
+
+    swap=$(readlink -f /dev/disk/by-label/forever-swap)
+    if [[ -n $swap ]] && swapon --show=NAME --noheadings | grep -qx "$swap"; then
+        echo "Swap: on"
+    else
+        echo "NEEDS ATTENTION: forever-swap is off"
+        failed=1
+    fi
+}
+
 expected=(
     firstreport-app-worker-1
     firstreport-app-api-1
@@ -69,6 +103,7 @@ check_api() {
 
 check_memory
 check_disc
+check_data_disk
 check_containers
 echo "== APIS =="
 check_api https://hireflow-api.amanydv.in/api/v1/health 200
