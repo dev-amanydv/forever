@@ -72,52 +72,33 @@ Still to do:
 - [x] `docs/containers.md`: how to run Redis, Postgres and MongoDB from the browser editor, and the link for each. Aman asked Claude to write it
 - [x] Tested in the practice VM on 2026-12-25: the start commands, the links from Node, from another container and through an SSH tunnel, and that data survives removing the containers. Not tested on the VPS. The passwords in it are only the word `example`, for databases that can't be reached from outside
 - [ ] The todo example's files are gone from the VPS container, but `todo-app-1` and `todo-db-1` still run there, using ports 3000 and 5433. Remove them and the volume `todo_data` before handover
-- [x] The guide also covers SSH from her Windows laptop. She gets a ready-made key and config, and `ssh forever` opens the terminal and the tunnel together. Rehearsed in the practice VM on 2026-12-25 from Linux, with a key without a passphrase
+- [x] The guide also covers SSH from her Windows laptop. She gets a ready-made key and uses the full `ssh -p 2222 -i ~/private-key` command, with `-L` for the containers. Tested in the practice VM on 2026-12-25 from Linux, with a passphrase, the tunnel and `scp`
 - [ ] Follow the guide's SSH steps on a real Windows laptop. The Windows steps are not tested
-- [ ] Make her key and config, as below
+- [ ] Make her key, as below
 
-Making her key and config, on the Mac. Keep all of it outside this repo.
+Making her key, on the Mac. Keep it outside this repo.
 
 1. Make the key, with a passphrase:
 
    ```bash
-   mkdir -p ~/forever-key && ssh-keygen -t ed25519 -f ~/forever-key/forever_key -C her-laptop
+   ssh-keygen -t ed25519 -f ~/private-key -C her-laptop
    ```
 
 2. Add the public half to her machine, with her username in place of `USERNAME`:
 
    ```bash
-   ssh forever-vps 'sudo incus exec forever -- sh -c "cat >> /home/USERNAME/.ssh/authorized_keys"' < ~/forever-key/forever_key.pub
+   ssh forever-vps 'sudo incus exec forever -- sh -c "cat >> /home/USERNAME/.ssh/authorized_keys"' < ~/private-key.pub
    ```
 
-3. Save this as `~/forever-key/config`, with the real address and username:
-
-   ```
-   Host forever
-       HostName SERVER_ADDRESS
-       Port 2222
-       User USERNAME
-       IdentityFile ~/.ssh/forever_key
-       IdentitiesOnly yes
-       ServerAliveInterval 60
-       LocalForward 6379 localhost:6379
-       LocalForward 5432 localhost:5432
-       LocalForward 27017 localhost:27017
-   ```
-
-4. Test it:
+3. Test the command she will use, with the real username and address:
 
    ```bash
-   ssh -F ~/forever-key/config -i ~/forever-key/forever_key forever
+   ssh -p 2222 -o IdentitiesOnly=yes -i ~/private-key USERNAME@SERVER_ADDRESS
    ```
 
-5. Zip the two files she needs:
+   `IdentitiesOnly` makes sure the Mac doesn't log in with another key.
 
-   ```bash
-   cd ~/forever-key && zip forever-key.zip forever_key config
-   ```
-
-6. Send her the zip, and the passphrase another way. Once it works for her, delete the zip from the chat and `~/forever-key` from the Mac.
+4. Send her `private-key`, her username and the address. Send the passphrase another way. Once it works for her, delete the key from the chat and from the Mac.
 
 Still to do:
 

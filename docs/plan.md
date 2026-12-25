@@ -12,7 +12,7 @@
                          Her Windows laptop
               |                                  |
      1. Browser (easiest)               2. Direct SSH
-     dev.amanydv.in                     ssh forever
+     dev.amanydv.in                     ssh -p 2222 -i KEY USER@IP
               |                                  |
      Cloudflare login (email code)      SSH key only, no passwords
               |                                  |
@@ -49,7 +49,7 @@ Both ways lead to the same user, files and running programs. She has no account 
 
 ## How it works in practice
 
-**Connecting with SSH:** `ssh forever` from Windows Terminal. Her SSH config holds the VM's IP address, port 2222 and her username. The VM passes port 2222 straight to her container, so she never touches your VM's login. From there:
+**Connecting with SSH:** `ssh -p 2222 -i ~/private-key USERNAME@SERVER_ADDRESS` from Windows Terminal, with no SSH config to set up. The VM passes port 2222 straight to her container, so she never touches your VM's login. From there:
 - `scp` copies files.
 - `ssh -L 5432:localhost:5432 ...` lets a database app on her laptop reach her Postgres privately.
 - Desktop VS Code can connect with Remote-SSH, if the laptop's memory allows.
@@ -82,7 +82,7 @@ http://todo.amanydv.in {
 | `preview.amanydv.in` | App being worked on | Login only |
 | `todo`, `links`, `chat`, `jobs`, `play` `.amanydv.in` | Finished projects | Public, only once added to Caddy |
 
-SSH has no name of its own: `ssh.amanydv.in` would have to be "DNS only" in Cloudflare, which shows the VM's IP address to anyone. The IP goes in her SSH config instead, and never in this repo.
+SSH has no name of its own: `ssh.amanydv.in` would have to be "DNS only" in Cloudflare, which shows the VM's IP address to anyone. She gets the IP from you directly, and it never goes in this repo.
 
 The public names are connected to the tunnel upfront, so no Cloudflare API key, which could change your whole domain, is ever stored in the container. Adding another name later takes you a minute in Cloudflare.
 
@@ -143,7 +143,7 @@ Each step: learn the idea, write it, review, test in the practice VM, run on the
 **Phase 5: Handover.** *Docker Compose, full stack*
 - `docs/containers.md`: a guide to running Redis, Postgres and MongoDB from the browser editor. Then `welcome/` with your note.
 - Rehearse on a slow laptop, then take a `handover` snapshot.
-- At handover: add her email and start in the browser. Send her a ready-made SSH key and config, and remove your temporary key. Tell her VPS admins can technically see her files, and check who still needs the `opc` and `dheeraj` accounts.
+- At handover: add her email and start in the browser. Send her a ready-made SSH key and her connect command, and remove your temporary key. Tell her VPS admins can technically see her files, and check who still needs the `opc` and `dheeraj` accounts.
 
 ## Looking after it
 

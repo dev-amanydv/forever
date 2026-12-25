@@ -14,7 +14,7 @@ Newest at the bottom. Add the date, the choice and the reason.
 
 **Two ways in: SSH on port 2222 and a browser editor.** SSH is how real servers are used. The browser needs no setup and is light on a 4 GB laptop. Port 22 is already the VPS's own SSH.
 
-**SSH uses the VPS's IP address, with no DNS name.** Decided on 2026-12-25. The main domain and the project addresses hide the IP behind Cloudflare, and a name like `ssh.amanydv.in` would show it to anyone. The address goes in her SSH config, never in this repo.
+**SSH uses the VPS's IP address, with no DNS name.** Decided on 2026-12-25. The main domain and the project addresses hide the IP behind Cloudflare, and a name like `ssh.amanydv.in` would show it to anyone. Aman sends her the address directly. It never goes in this repo.
 
 **Cloudflare Tunnel and Access for the browser.** No open web ports, no change to the existing nginx, and an emailed login code instead of a password.
 
@@ -68,4 +68,4 @@ Newest at the bottom. Add the date, the choice and the reason.
 
 **One guide instead of example projects.** Aman's choice on 2026-12-25. `docs/containers.md` shows how to run Redis, Postgres and MongoDB with plain `docker run`, and what each link looks like. The Postgres, Redis and todo examples are removed, and stay in the git history.
 
-**Aman makes her SSH key and sends it to her.** Aman's choice on 2026-12-25, because making a key and a config herself would be too much at the start. The usual way is that a private key never leaves the laptop it was made on. To limit the risk, the key is only for her machine, has a passphrase that is sent another way, and can be stopped by deleting one line from `authorized_keys`.
+**Aman makes her SSH key and sends it to her.** Aman's choice on 2026-12-25, because making a key herself would be too much at the start. She connects with the full command, `ssh -p 2222 -i ~/private-key USERNAME@SERVER_ADDRESS`, not with a short name from an SSH config. The usual way is that a private key never leaves the laptop it was made on. To limit the risk, the key is only for her machine, has a passphrase that is sent another way, and can be stopped by deleting one line from `authorized_keys`.
