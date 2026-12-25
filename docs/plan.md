@@ -12,7 +12,7 @@
                          Her Windows laptop
               |                                  |
      1. Browser (easiest)               2. Direct SSH
-     dev.amanydv.in                     ssh -p 2222 her-name@ssh.amanydv.in
+     dev.amanydv.in                     ssh forever
               |                                  |
      Cloudflare login (email code)      SSH key only, no passwords
               |                                  |
@@ -49,7 +49,7 @@ Both ways lead to the same user, files and running programs. She has no account 
 
 ## How it works in practice
 
-**Connecting with SSH:** `ssh -p 2222 her-name@ssh.amanydv.in` from Windows Terminal. The VM passes port 2222 straight to her container, so she never touches your VM's login. From there:
+**Connecting with SSH:** `ssh forever` from Windows Terminal. Her SSH config holds the VM's IP address, port 2222 and her username. The VM passes port 2222 straight to her container, so she never touches your VM's login. From there:
 - `scp` copies files.
 - `ssh -L 5432:localhost:5432 ...` lets a database app on her laptop reach her Postgres privately.
 - Desktop VS Code can connect with Remote-SSH, if the laptop's memory allows.
@@ -78,11 +78,11 @@ http://todo.amanydv.in {
 |---|---|---|
 | `forever.amanydv.in` | Welcome page and your note | Login only |
 | `dev.amanydv.in` | Editor and terminal | Login only |
-| `ssh.amanydv.in`, port 2222 | Direct SSH | Only registered SSH keys |
+| The VM's IP address, port 2222 | Direct SSH | Only registered SSH keys |
 | `preview.amanydv.in` | App being worked on | Login only |
 | `todo`, `links`, `chat`, `jobs`, `play` `.amanydv.in` | Finished projects | Public, only once added to Caddy |
 
-`ssh.amanydv.in` must be "DNS only" in Cloudflare, so it reveals the VM's IP address. If you don't want that, skip the name and use the IP in her SSH config.
+SSH has no name of its own: `ssh.amanydv.in` would have to be "DNS only" in Cloudflare, which shows the VM's IP address to anyone. The IP goes in her SSH config instead, and never in this repo.
 
 The public names are connected to the tunnel upfront, so no Cloudflare API key, which could change your whole domain, is ever stored in the container. Adding another name later takes you a minute in Cloudflare.
 
@@ -137,7 +137,7 @@ Each step: learn the idea, write it, review, test in the practice VM, run on the
 - `container/bootstrap.sh`: her user, Docker, Git, Node LTS, Python, code-server, Caddy. SSH with keys only, no root login. Then a `clean-install` snapshot.
 
 **Phase 4: Access.** *DNS, HTTPS, reverse proxies*
-- Open TCP 2222 in Oracle's security list, only after key-only login is tested. Add `ssh.amanydv.in` as DNS only.
+- Open TCP 2222 in Oracle's security list, only after key-only login is tested. No DNS name for SSH.
 - Cloudflare Zero Trust (Free plan; it may ask for a card), tunnel, and a login rule for your email. The tunnel token goes straight into the container, never in chat or git.
 
 **Phase 5: Handover.** *Docker Compose, full stack*

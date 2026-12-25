@@ -84,7 +84,7 @@ ssh forever-vps 'sudo apt-get update'
 ssh forever-vps 'apt-get install -s incus-base | grep -E "^Remv|^Inst [^ ]+ \[|newly installed"'
 ```
 
-The rehearsal showed 14 new packages and one upgrade, `libevent`. Stop if any `Remv` line appears, or if a line names `docker`, `containerd`, `runc` or `systemd`.
+The rehearsal showed 14 new packages and one upgrade, `libevent`. The VPS showed 23 new packages and no upgrades. Stop if any `Remv` line appears, or if a line names `docker`, `containerd`, `runc` or `systemd`.
 
 Install it:
 
@@ -98,7 +98,7 @@ ssh forever-vps 'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y incus-ba
 ssh forever-vps 'docker ps -q | xargs docker inspect -f "{{.Name}} {{.State.StartedAt}}" | sort' | diff ~/forever-before.txt -
 ```
 
-Expect client and server version 7.0.2 or newer, then `active` twice. Incus only starts when it's first used, which is why the version comes first. It may suggest `incus admin init`. Don't run that, because `incus.sh` sets everything up:
+Expect client and server version 7.0.2 or newer, then `active` twice. Incus only starts when it's first used, which is why the version comes first. If it says `activating`, wait a few seconds and run it again. It may suggest `incus admin init`. Don't run that, because `incus.sh` sets everything up:
 
 ```bash
 ssh forever-vps 'sudo incus version; systemctl is-active forever-firewall incus'
@@ -176,13 +176,13 @@ ssh forever-vps 'sudo btrfs subvolume delete /mnt/forever/incus && sudo rm /mnt/
 
 Run `health.sh` and the project start times check from step 2 once more.
 
-Port 2222 must still be closed to the internet. Expect `closed`:
+Port 2222 must still be closed to the internet. Expect `timed out`, because Oracle drops the connection silently:
 
 ```bash
-nc -z -G 5 "$(ssh -G forever-vps | awk '$1 == "hostname" {print $2}')" 2222 && echo OPEN || echo closed
+nc -vz -G 5 "$(ssh -G forever-vps | awk '$1 == "hostname" {print $2}')" 2222 2>&1 | grep -oE 'timed out|refused|succeeded'
 ```
 
-If it says `OPEN`, remove port 2222 from Oracle's security list straight away. Redirected connections skip the VPS's `INPUT` rules, so that list is the only thing protecting the port.
+`refused` or `succeeded` means the connection got past Oracle, even if no SSH server is running in the container yet. If you see either, remove port 2222 from Oracle's security list straight away. Redirected connections skip the VPS's `INPUT` rules, so that list is the only thing protecting the port.
 
 ## Undoing everything
 
