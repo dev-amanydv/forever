@@ -1,0 +1,39 @@
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgresql://todo:example@db:5432/todo
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:3000/api/todos
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: todo
+      POSTGRES_PASSWORD: example
+      POSTGRES_DB: todo
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U todo -d todo
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  data:

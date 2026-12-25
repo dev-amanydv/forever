@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: student
+      POSTGRES_PASSWORD: example
+      POSTGRES_DB: practice
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U student -d practice
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  data:
