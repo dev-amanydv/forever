@@ -1,6 +1,10 @@
-# Run Redis, Postgres and MongoDB in the browser editor
+# Run Redis, Postgres and MongoDB on the cloud machine
 
-Everything here runs on the cloud machine. Your laptop only needs a browser.
+The containers run on the cloud machine, and the browser is all you need to start them. With SSH you can also use them from your own laptop.
+
+- **Browser only:** [open the editor](#open-the-editor-and-its-terminal), then start [Redis](#redis), [Postgres](#postgres) or [MongoDB](#mongodb)
+- **From your laptop:** [set up SSH](#set-up-ssh-on-your-laptop), [look around the machine](#look-around-the-machine-with-ssh), then [use the containers](#use-the-containers-from-your-laptop)
+- **Reference:** [everyday commands](#everyday-commands), [problems with containers](#if-something-goes-wrong), [problems with SSH](#if-ssh-doesnt-work)
 
 ## The links
 
@@ -202,7 +206,7 @@ Only the machine and port in the link change.
 
 | Where your code runs | Machine and port in the link |
 |---|---|
-| The editor's terminal, or desktop VS Code connected with Remote-SSH | `localhost:5432` |
+| The editor's terminal, `ssh forever`, or desktop VS Code connected with Remote-SSH | `localhost:5432` |
 | Another container | `postgres:5432`, the container's name |
 | Your own laptop | `localhost:5432`, while an SSH tunnel is open |
 
@@ -230,17 +234,251 @@ Here the port is always the one inside the container, the second number after `-
 
 ### From your own laptop
 
-This is for code or a database app that runs on your laptop. It needs SSH access to be set up first, with `forever` in your SSH config. Run this on the laptop and leave it open:
-
-```bash
-ssh -N -L 6379:localhost:6379 -L 5432:localhost:5432 -L 27017:localhost:27017 forever
-```
-
-It prints nothing while it works. The links at the top of this page now work on the laptop too. `Ctrl+C` closes the tunnel.
-
-If a port is already used on the laptop, change the first number, for example `-L 5433:localhost:5432`, and use `localhost:5433` in the link.
+Open an SSH tunnel first, as shown in [Use the containers from your laptop](#use-the-containers-from-your-laptop). The links at the top of this page then work there too.
 
 `dev.amanydv.in:5432` does not work. That address only carries the editor.
+
+## Set up SSH on your laptop
+
+You do this once. SSH gives you a terminal on the cloud machine without the browser, and it carries the tunnel that lets your laptop use the containers.
+
+You log in with a key instead of a password. A key is a pair of files: the **private** key stays on your laptop, and the **public** key goes on the cloud machine.
+
+These steps are for Windows 10 or 11. Commands marked **laptop** go in Windows Terminal or PowerShell. Commands marked **cloud machine** go in the browser editor's terminal.
+
+### 1. Check that SSH is installed (laptop)
+
+```powershell
+ssh -V
+```
+
+It prints a version. If the command isn't found, open **Settings**, search for **Optional features** and add **OpenSSH Client**.
+
+### 2. Make your key (laptop)
+
+```powershell
+ssh-keygen -t ed25519
+```
+
+- Press `Enter` to accept the suggested file.
+- If it says the file already exists, answer `n`. You already have a key and can use it.
+- Choose a passphrase. It protects the key if someone gets your laptop. Nothing appears while you type it.
+
+This makes two files in the `.ssh` folder of your user folder:
+
+| File | What it is |
+|---|---|
+| `id_ed25519` | The private key. Never send, paste or upload it anywhere |
+| `id_ed25519.pub` | The public key. This one is safe to share |
+
+### 3. Copy the public key (laptop)
+
+```powershell
+Get-Content $HOME\.ssh\id_ed25519.pub | Set-Clipboard
+```
+
+It is now on your clipboard: one long line that starts with `ssh-ed25519`.
+
+### 4. Add it to the cloud machine (cloud machine)
+
+Type this in the browser editor's terminal, with your key pasted between the quotes:
+
+```bash
+echo 'PASTE_YOUR_PUBLIC_KEY_HERE' >> ~/.ssh/authorized_keys
+```
+
+Use `>>`, with two arrows. A single `>` would remove the keys that are already there.
+
+Check it. You should see one line for each key, and yours should be the last:
+
+```bash
+ssh-keygen -lf ~/.ssh/authorized_keys
+```
+
+### 5. Note three things (cloud machine)
+
+- **Your username:**
+
+  ```bash
+  whoami
+  ```
+
+- **The machine's fingerprint**, which you compare in step 7:
+
+  ```bash
+  ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+  ```
+
+- **The server address.** Ask Aman for it. Don't put it in a public place, such as a GitHub repo.
+
+### 6. Write the SSH config (laptop)
+
+The config gives the machine a short name, so you don't type the address every time.
+
+```powershell
+New-Item $HOME\.ssh\config
+```
+
+If it says the file already exists, that's fine. Open it:
+
+```powershell
+notepad $HOME\.ssh\config
+```
+
+Paste this, put in your own values for `SERVER_ADDRESS` and `YOUR_USERNAME`, and save:
+
+```
+Host forever forever-tunnel
+    HostName SERVER_ADDRESS
+    Port 2222
+    User YOUR_USERNAME
+    IdentityFile ~/.ssh/id_ed25519
+    ServerAliveInterval 60
+
+Host forever-tunnel
+    ExitOnForwardFailure yes
+    LocalForward 6379 localhost:6379
+    LocalForward 5432 localhost:5432
+    LocalForward 27017 localhost:27017
+```
+
+| Line | Meaning |
+|---|---|
+| `Host` | The short names. `forever` opens a terminal, `forever-tunnel` is for the containers |
+| `HostName`, `Port`, `User` | Where to connect, and as who |
+| `IdentityFile` | Your private key |
+| `ServerAliveInterval 60` | Send a small message every minute, so an idle connection stays open |
+| `LocalForward 6379 localhost:6379` | Send port 6379 on the laptop to port 6379 on the cloud machine |
+| `ExitOnForwardFailure yes` | Stop with an error if a port can't be used, instead of carrying on without it |
+
+### 7. Connect (laptop)
+
+```powershell
+ssh forever
+```
+
+The first time, it shows a fingerprint and asks whether to continue. Compare it with the one from step 5. If they are the same, type `yes`. If not, type `no` and tell Aman.
+
+Enter your key's passphrase if you set one. The prompt changes to the cloud machine's, and you are in. `exit` brings you back to the laptop.
+
+## Look around the machine with SSH
+
+`ssh forever` opens the same machine as the browser editor: the same files, containers and running programs. You can have both open.
+
+| Command | What it shows |
+|---|---|
+| `docker ps` | Running containers |
+| `docker stats` | Memory and CPU of each container, live. `Ctrl+C` leaves |
+| `docker logs -f redis` | A container's output, live. `Ctrl+C` leaves |
+| `docker system df` | Disk space used by Docker |
+| `htop` | All programs, live. `q` leaves |
+| `free -h` | Memory. Look at `available` |
+| `df -h /` | Disk space |
+| `ss -ltn` | Open ports. `127.0.0.1` means only this machine can reach it |
+| `systemctl status code-server@$USER` | Whether the browser editor is running. `q` leaves |
+| `sudo journalctl -u code-server@$USER -n 50` | The editor's last 50 log lines. `q` leaves |
+
+If the browser editor stops responding, restart it from here:
+
+```bash
+sudo systemctl restart code-server@$USER
+```
+
+**Run one command without staying logged in (laptop):**
+
+```powershell
+ssh forever docker ps
+```
+
+**Copy a file to your home folder there, and back (laptop):**
+
+```powershell
+scp notes.txt forever:
+```
+
+```powershell
+scp forever:notes.txt .
+```
+
+**Keep a program running after you disconnect.** Containers do this by themselves. For anything else, start `tmux` first and run the program inside it. Leave with `Ctrl+B`, then `D`. Come back later with `tmux attach`.
+
+## Use the containers from your laptop
+
+The containers run on the cloud machine, and the code or database app runs on your laptop. An SSH tunnel joins them:
+
+```
+your code  ->  localhost:5432 on the laptop  ->  SSH  ->  localhost:5432 on the cloud machine  ->  Postgres
+```
+
+Nothing is opened to the internet, and the laptop doesn't need Docker.
+
+**1. Start the containers on the cloud machine.** Connect with `ssh forever` and use the start commands for [Redis](#redis), [Postgres](#postgres) or [MongoDB](#mongodb). If they are already running, skip this.
+
+**2. Open the tunnel (laptop):**
+
+```powershell
+ssh -N forever-tunnel
+```
+
+It prints nothing and doesn't return. That means it's working. Leave the window open, and use another one for everything else. `Ctrl+C` closes the tunnel, and the containers keep running.
+
+**3. Use the same links on your laptop:**
+
+| Container | Link |
+|---|---|
+| Redis | `redis://localhost:6379` |
+| Postgres | `postgresql://student:example@localhost:5432/practice` |
+| MongoDB | `mongodb://student:example@localhost:27017/practice?authSource=admin` |
+
+The Node examples above work on the laptop without changes, if Node is installed there.
+
+A database app such as DBeaver, pgAdmin or MongoDB Compass takes either the link or these values:
+
+| Field | Postgres | MongoDB | Redis |
+|---|---|---|---|
+| Host | `localhost` | `localhost` | `localhost` |
+| Port | `5432` | `27017` | `6379` |
+| User | `student` | `student` | leave empty |
+| Password | `example` | `example` | leave empty |
+| Database | `practice` | `practice`, with `admin` as the authentication database | leave empty |
+
+### If the laptop already uses a port
+
+This happens when Postgres is also installed on the laptop. Change the first number in the SSH config:
+
+```
+    LocalForward 5433 localhost:5432
+```
+
+Close the tunnel and open it again. On the laptop, the link now has `localhost:5433`. Nothing changes on the cloud machine.
+
+### Another port, only once
+
+You don't need to change the config for this. For example, to see a web app that runs on port 3000 of the cloud machine:
+
+```powershell
+ssh -N -L 3000:localhost:3000 forever
+```
+
+Then open <http://localhost:3000> on the laptop.
+
+### Desktop VS Code
+
+VS Code on the laptop can also work on the cloud machine directly. Install the **Remote - SSH** extension, press `F1`, choose **Remote-SSH: Connect to Host** and pick `forever`. The code then runs on the cloud machine, so the links work without a tunnel. It uses much more of the laptop's memory than the browser editor.
+
+## If SSH doesn't work
+
+| What you see | What to do |
+|---|---|
+| `Permission denied (publickey)` | The machine doesn't know your key. Check the username in the config, then repeat steps 3 and 4 |
+| `Connection timed out` | Check the address and `Port 2222` in the config. Some college and office networks block this port, so try a phone hotspot |
+| `Could not resolve hostname forever` | The config isn't being read. Check that the file is called `config`, not `config.txt` |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | The machine has a different fingerprint than before. Stop and ask Aman before you continue |
+| `Address already in use` when opening the tunnel | A tunnel is already open in another window, or the laptop uses that port itself |
+| `open failed: connect failed: Connection refused` in the tunnel window | The tunnel works, but that container isn't running. Start it on the cloud machine |
+| `ECONNREFUSED` on the laptop | The tunnel is closed. Open it again |
+
+If you lose the laptop, or someone else may have your private key, remove its line from `~/.ssh/authorized_keys` using the browser editor. That key then stops working.
 
 ## Everyday commands
 
