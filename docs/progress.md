@@ -4,7 +4,7 @@ Last updated: 2026-12-25
 
 ## Now
 
-**Phases 1 and 2 are finished on the VPS. Phase 3, her machine: `container/bootstrap.sh` ran on the VPS on 2026-12-25, and Aman can log in. Phase 4, access: the browser editor and SSH on port 2222 both work from outside. Next are the last two addresses, then Phase 5, the handover.** Aman asked Claude to write the script. It takes 3 to 6 minutes and needs her username as an argument, so her name is not in the repo.
+**Phases 1 and 2 are finished on the VPS. Phase 3, her machine: `container/bootstrap.sh` ran on the VPS on 2026-12-25, and Aman can log in. Phase 4, access: the browser editor and SSH on port 2222 both work from outside. So do the login pages for `preview` and `forever`. Next is Phase 5, the handover.** Aman asked Claude to write the script. It takes 3 to 6 minutes and needs her username as an argument, so her name is not in the repo.
 
 Passed in the practice VM on 2026-12-25:
 
@@ -62,8 +62,23 @@ Still to do:
 - [x] TCP 2222 is open in Oracle's security list. From outside, it reaches the container and nothing else. An unknown key, root, the VPS's own user and password login are refused
 - [x] Of 26 common ports tried from outside, only 22, 80, 443 and 2222 are open
 - [x] Aman logged in from the Mac through port 2222
-- [ ] Add `preview.amanydv.in` and `forever.amanydv.in`: the Access rule first, then the tunnel route. `preview` points at port 3000
+- [x] `preview.amanydv.in` points at port 3000 and `forever.amanydv.in` at Caddy on port 80. They share the Access application, rule and AUD tag of `dev`, and the tunnel checks the login for all three. Without a login, every page tried goes to the login page
+- [x] Aman opened `forever` after logging in
+- [x] Aman opened the todo app at `preview.amanydv.in` on 2026-12-25. At `dev.amanydv.in/proxy/3000/` it is a blank page, because its files are asked for at `/assets/`, which is the editor's address there
 - [ ] At handover, add her email to the Access policy
+
+**Phase 5, the handover, is next.** The examples, in this order, each with a short README and tested in the practice VM:
+
+- [x] `examples/postgres`: a database in Docker Compose that keeps its data
+- [x] `examples/redis`: the same idea, smaller
+- [x] `examples/todo`: a small React and Node app that uses Postgres, runs on port 3000, and can be published with Caddy
+
+All three passed in the practice VM on 2026-12-25, following their READMEs: data survives `down` and a machine restart, bad input is refused, Caddy publishes the app, and the page updates while the code changes. Aman asked Claude to write them. The passwords in them are only the word `example`, for databases that can't be reached from outside.
+
+- [x] The examples are in `~/examples` in the VPS container and all three pass there. The todo app is still running. The README there is older than the one in the repo: it lacks the row about the blank page. Before handover, copy it again and run `docker compose down -v` in `~/examples/todo`
+- [ ] Add the public names to the tunnel, starting with `todo.amanydv.in` to `http://localhost:80`. These have no login on purpose
+- [ ] `welcome/`: the page at `forever.amanydv.in` with Aman's note. The note stays out of the repo
+- [ ] Rehearse on a slow laptop, take an Oracle volume backup, then a `handover` snapshot
 
 The `clean-install` snapshot is from before the tunnel and the SSH key. After going back to it, run `bootstrap.sh` again, then add the key and the token.
 
@@ -154,7 +169,7 @@ limactl shell --workdir / practice sudo bash -s < tests/firewall-practice.sh
 
 `tests/firewall-practice.sh` adds the VPS's reject rules, a stand-in project and an outside computer, then removes them. Also tested: running twice changes nothing, undo restores the earlier rules, the rules survive a Docker restart, and weakened rules make the checks fail.
 
-`tests/isolation.sh` checks the same isolation without adding any rules, so it is the one to use on the VPS. It fails when the rules are removed.
+`tests/isolation.sh` checks the same isolation without adding any rules, so it is the one to use on the VPS. It fails when the rules are removed. It skips more addresses while compose projects run in the container, because Docker uses the same private ranges on both sides. The firewall blocks those ranges either way.
 
 `host/forever-firewall.service` applies the rules at every boot, after Docker and before Incus. To install it in the practice VM:
 
@@ -219,4 +234,4 @@ The VPS still has the older copies of `firewall.sh` and its service file. They d
 - [ ] `hireflow-agent` uses about 746 MB of its 768 MB limit
 - [ ] The `shared-redis` password is written in its health check command, so anyone who can run `docker inspect` can read it. Consider changing it, separately from this project
 - [ ] The VPS boot disk went from 64% to 69% full between 2026-12-22 and 2026-12-23, and was 75% full on the morning of 2026-12-25. Later that day it was 62%, so old images seem to have been cleaned up. `health.sh` fails at 85%. khata added about 1.8 GB of images. Likely cause: each firstreport deploy leaves an old ~1 GB image behind. Docker reports about 10 GB of images as reclaimable. Aman decides which rollback images to keep
-- [ ] Find out what she is learning now. Assuming React and Node until then
+- [x] She is learning React and Node. Aman confirmed it on 2026-12-25
