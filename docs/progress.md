@@ -71,7 +71,7 @@ Still to do:
 
 - [x] `docs/containers.md`: how to run Redis, Postgres and MongoDB from the browser editor, and the link for each. Aman asked Claude to write it
 - [x] Tested in the practice VM on 2026-12-25: the start commands, the links from Node, from another container and through an SSH tunnel, and that data survives removing the containers. Not tested on the VPS. The passwords in it are only the word `example`, for databases that can't be reached from outside
-- [ ] The todo example's files are gone from the VPS container, but `todo-app-1` and `todo-db-1` still run there, using ports 3000 and 5433. Remove them and the volume `todo_data` before handover
+- [x] The todo containers and their volume `todo_data` were removed from the VPS container on 2026-12-25, so ports 3000 and 5433 are free. No project restarted, and `health.sh` was clean before and after. The unused image `todo-app` and network `todo_default` are still there
 - [x] The guide also covers SSH from her Windows laptop. She gets a ready-made key and uses the full `ssh -p 2222 -i ~/private-key` command, with `-L` for the containers. Tested in the practice VM on 2026-12-25 from Linux, with a passphrase, the tunnel and `scp`
 - [x] The guide is now in six parts, with a recommendation at the top: the browser editor first, then VS Code with Remote-SSH, then code on the laptop through a tunnel. The browser editor steps were checked on screen in the practice VM on 2026-12-25
 - [ ] Follow the guide's SSH steps and the VS Code steps on a real Windows laptop. Neither is tested there
