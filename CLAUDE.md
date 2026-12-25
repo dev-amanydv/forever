@@ -27,7 +27,7 @@ The VPS runs three live projects: firstreport, hireflow and excali.
 ## Privacy
 
 - No passwords, keys, tokens or the VPS IP address in this repo.
-- Any git remote must be private.
+- The GitHub repo, `forever-cloud`, is public. Anyone can read what is pushed, including these notes.
 
 ## End of a session
 

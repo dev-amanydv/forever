@@ -63,3 +63,5 @@ Newest at the bottom. Add the date, the choice and the reason.
 - **`machine.sh` tests SSH first.** The server only starts when someone connects, and the later checks need it running.
 - **`machine.sh` reads the full output of `sshd -T` before searching it.** Piping it straight into `grep -q` fails at random.
 - **`isolation.sh` first checks that a port is open from the VPS.** A closed port looks the same as a blocked one.
+
+**The GitHub repo is public.** Aman's choice on 2026-12-25. It was renamed from `forever` to `forever-cloud`. Anyone can read the firewall rules, the login setup and the open problems in the notes, so passwords, keys, tokens and the VPS IP address stay out, as before.
