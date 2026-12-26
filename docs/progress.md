@@ -76,7 +76,9 @@ Still to do:
 - [x] The guide has three sections, in the order Aman chose: create containers, use them in the web IDE, use them from her own laptop over SSH. The web IDE steps were checked on screen in the practice VM on 2026-12-25
 - [ ] Follow the guide's laptop section on a real Windows laptop. It is not tested there
 - [x] Aman made her key on 2026-12-26, with a passphrase, and its public half is in her machine. Port 2222 accepts it, and the VPS's own SSH refuses it. `health.sh` was clean before and after
-- [ ] Log in once with her key and its passphrase, then send it to her, as in steps 3 and 4 below
+- [x] Aman logged in with her key on 2026-12-26
+- [ ] Send her the key, as in step 4 below
+- [x] `docs/about-this-machine.md`: what this project is and how it fits together, with a notice at the top to use ChatGPT to understand it. Aman asked Claude to write it. It is in her home folder since 2026-12-26. After changing it in the repo, copy it there again
 
 Making her key, on the Mac. Keep it outside this repo.
 
@@ -222,7 +224,7 @@ Tested in the practice VM: the rules return after a restart, and stopping Docker
 
 - [x] Walked through `firewall.sh` rule by rule with Aman on 2026-12-25. Nothing needed changing. Aman has not explained it back yet
 - [x] VPS run, all steps of `docs/vps-run.md`
-- [ ] Look for the first nightly snapshot on the VPS, due 2026-12-25 at 20:30 UTC
+- [x] The first nightly snapshot on the VPS appeared on 2026-12-25 and expires after 7 days. Seen on 2026-12-26
 - [ ] After the VPS's pending reboot, check that the firewall, Incus and the container come back. This worked on the throwaway VM
 - [ ] Keep port 2222 closed in Oracle's security list until key-only SSH is tested in Phase 4. The forwarding rule is already in `host/firewall.sh`
 
