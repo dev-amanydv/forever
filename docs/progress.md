@@ -106,7 +106,7 @@ Making her key, on the Mac. Keep it outside this repo.
 
 Still to do:
 
-- [ ] Decide how she gets the guide, for example as a file in her home folder or on the welcome page
+- [x] She gets the guide as `containers.md` in her home folder, copied there on 2026-12-26. After changing it in the repo, copy it there again
 - [ ] Add the public names to the tunnel, starting with `todo.amanydv.in` to `http://localhost:80`. These have no login on purpose
 - [ ] `welcome/`: the page at `forever.amanydv.in` with Aman's note. The note stays out of the repo
 - [ ] Rehearse on a slow laptop, take an Oracle volume backup, then a `handover` snapshot
