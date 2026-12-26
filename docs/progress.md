@@ -75,7 +75,8 @@ Still to do:
 - [x] The guide also covers SSH from her Windows laptop. She gets a ready-made key and uses the full `ssh -p 2222 -i ~/private-key` command, with `-L` for the containers. Tested in the practice VM on 2026-12-25 from Linux, with a passphrase, the tunnel and `scp`
 - [x] The guide has three sections, in the order Aman chose: create containers, use them in the web IDE, use them from her own laptop over SSH. The web IDE steps were checked on screen in the practice VM on 2026-12-25
 - [ ] Follow the guide's laptop section on a real Windows laptop. It is not tested there
-- [ ] Make her key, as below
+- [x] Aman made her key on 2026-12-26, with a passphrase, and its public half is in her machine. Port 2222 accepts it, and the VPS's own SSH refuses it. `health.sh` was clean before and after
+- [ ] Log in once with her key and its passphrase, then send it to her, as in steps 3 and 4 below
 
 Making her key, on the Mac. Keep it outside this repo.
 
