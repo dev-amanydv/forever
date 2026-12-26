@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Now
 
@@ -110,7 +110,9 @@ Still to do:
 
 The `clean-install` snapshot is from before the tunnel and the SSH key. After going back to it, run `bootstrap.sh` again, then add the key and the token.
 
-To test it in the practice VM, go back to clean Ubuntu (the `before-docker` snapshot expires on 2026-12-31), then run it:
+The practice VM was deleted on 2026-12-26, so every practice VM command in this file needs it rebuilt first (see **Done**). The old `before-docker` snapshot went with it.
+
+To test it in a rebuilt practice VM, take a `before-docker` snapshot of the clean container first. To go back to clean Ubuntu and run it:
 
 ```bash
 limactl shell --workdir / practice sudo incus snapshot restore forever before-docker
@@ -232,7 +234,17 @@ Tested in the practice VM: the rules return after a restart, and stopping Docker
   ```bash
   limactl shell --workdir / practice sudo bash -s -- /dev/disk/by-path/virtio-pci-0000:00:07.0 < host/disk.sh
   ```
-- Practice VM: Lima, Ubuntu 24.04 ARM, 2 cores, 3 GB RAM, with a blank 100 GB disk. Config in `practice/lima.yaml`. Go inside with `limactl shell practice`, stop it with `limactl stop practice`.
+- Practice VM: Lima, Ubuntu 24.04 ARM, 2 cores, 3 GB RAM, with a blank 100 GB disk. **Deleted on 2026-12-26**, with its data disk and Lima's download cache, which freed about 12 GB on the Mac. Lima is still installed and the config is in `practice/lima.yaml`. To rebuild an empty one, from the repo root:
+
+  ```bash
+  limactl disk create practice-data --size 100GiB --format raw
+  ```
+
+  ```bash
+  limactl start --name practice practice/lima.yaml
+  ```
+
+  Then set it up again with the scripts in `host/`. Go inside with `limactl shell practice`, stop it with `limactl stop practice`.
 - `host/health.sh`: checks memory, the main disk, the data disk and swap, the expected containers and the three APIs. Exits `0` if all is fine, `1` if not. Tested on the VPS with healthy and failing cases. The data disk check was added on 2026-12-25, because a missing disk leaves no failed service. It was clean on the VPS, and in the practice VM it caught a missing, wrong or read-only disk and swap being off. Update the `expected` list when a container is added or renamed. It does not watch khata, see `docs/decisions.md`. Run it from the repo root:
 
   ```bash
